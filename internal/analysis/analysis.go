@@ -1132,6 +1132,7 @@ func Analyse(ctx context.Context, api kube.CustomObjects, core kube.ConfigMaps, 
 	if err != nil {
 		return failed(err)
 	}
+	conn = pg.Traced(conn)
 	census, err := conn.Run(ctx, CensusSQL, map[string]any{"frm": window.From, "to": window.To})
 	if err != nil {
 		_ = conn.Close()

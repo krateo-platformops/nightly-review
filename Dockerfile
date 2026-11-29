@@ -20,6 +20,15 @@ COPY internal/ internal/
 # Build. Deliberately few dependencies: this binary assembles a corpus and hands it to a model, and every
 # extra module is more code with access to that corpus before it is redacted. lib/pq rather than a cgo
 # driver: pure Go, so no libpq and a static binary, for the one read-only database this service queries.
+#
+# ONE ACCEPTED EXCEPTION: the OpenTelemetry SDK and its OTLP/HTTP exporter (internal/tracing). They are
+# linked into this process, and the exporter pulls in the gRPC, grpc-gateway and protobuf stack, which this
+# service never calls (measured: 298 non-stdlib packages against 128 before, 66 of them grpc). No corpus
+# text reaches any of it: the exporter is handed span data only, and spans carry only allowlisted ids,
+# counts and sizes, which TestNoSpanCarriesAPromptAReplyAProposalATokenOrAnErrorText
+# (internal/review/traces_test.go) asserts with a canary and an attribute-key allowlist, and
+# TestTheExporterStripsQueryStrings (internal/tracing) asserts for URLs. Tracing is off by default
+# (otel.enabled: false). Every other module stays under the rule above.
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /bin/nightly-review main.go
 
 # Deployment environment

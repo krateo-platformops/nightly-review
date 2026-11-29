@@ -333,6 +333,40 @@ per subject component; see *Where proposals land*), `config.agentAnalysis` (the 
 conversation budget; `maxAgents: 0` turns the stage off), `config.syncStall` (the out-of-sync check; an
 empty `groups` turns it off), `portalAdminAccess`, and `decisionPolicy`.
 
+## Tracing
+
+Off by default (`otel.enabled: false`: nothing renders, no tracer is registered, and the pod is the one
+that ran before). On, each CronJob run is one OpenTelemetry trace, exported over OTLP/HTTP to the
+node-local collector agent (`http://$(HOST_IP):4318`), the same contract alert-provider, snowplow and
+access-review use (`OTEL_ENABLED`, `OTEL_TRACING_ENABLED`, `OTEL_EXPORTER_OTLP_ENDPOINT`,
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` which wins when set, `OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER`).
+The chart sets the first three, the sampler (`otel.tracesSampler`, default `parentbased_always_on`), the
+service name (`otel.serviceName`, default `nightly-review`) and `SERVICE_VERSION` (the image tag).
+
+One run:
+
+```
+nightly-review.run                     the root: one per run; exit code, phase, proposal counts
+  nightly-review.gather                a step span per step: gather, analyse, ask, validate, publish, record
+    nightly-review.source.<name>       one per evidence source: ok, rows returned
+      nightly-review.clickhouse.query  one per configured query: its name and row count
+        clickhouse POST                the HTTP call
+      nightly-review.db.query          one per kagent Postgres read: the row count
+      kube GET / PATCH                 one per apiserver request
+  nightly-review.analyse
+    nightly-review.model.call          one per agent: sizes in characters, never the text
+      <gateway host> POST              the A2A call, through the agent gateway
+  nightly-review.ask                   the main review's model call, the same shape
+```
+
+**What a span never carries:** a prompt, a model reply, a proposal's text, a credential, an Authorization
+header, a SQL statement, a user, or an error's text, which can quote any of them. A failure is a span
+status of Error with no description; the ReviewRun records why. `traceparent` is sent only to in-cluster
+hosts (the gateway, ClickHouse, the apiserver); GitHub's API, called by the target check, gets a client
+span and no trace header. URL query strings are stripped by the exporter. Log records written inside a
+span carry its `trace_id` and `span_id`. The process flushes its spans before it exits, on the SIGTERM
+path too.
+
 Releases are cut by tag: `Chart.yaml` ships `CHART_VERSION`, and a `X.Y.Z` tag builds the image and
 publishes both charts at that version.
 

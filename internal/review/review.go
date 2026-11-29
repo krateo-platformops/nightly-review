@@ -16,6 +16,10 @@ import (
 	"syscall"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/krateo-platformops/nightly-review/internal/analysis"
 	"github.com/krateo-platformops/nightly-review/internal/autopilot"
 	"github.com/krateo-platformops/nightly-review/internal/coverage"
@@ -31,6 +35,7 @@ import (
 	"github.com/krateo-platformops/nightly-review/internal/py"
 	"github.com/krateo-platformops/nightly-review/internal/synchealth"
 	"github.com/krateo-platformops/nightly-review/internal/targets"
+	"github.com/krateo-platformops/nightly-review/internal/tracing"
 )
 
 // The ReviewRun kind and the run's configuration.
@@ -165,11 +170,25 @@ func deepCopy(v any) any {
 //
 // Every transition is patched immediately rather than at the end, so a run killed mid-ask still says
 // which step it died in.
-type steps struct{ r *run }
+//
+// EACH STEP IS ALSO A SPAN, a child of the run's root span (traces.go): "nightly-review.<step>". start
+// opens it, end closes it with the step's phase, and everything the step does with the context start
+// returns (stage) parents under it.
+type steps struct {
+	r    *run
+	root context.Context // the run's root span, when tracing is on; the parent of every step span
+	mu   sync.Mutex
+	open map[string]stepSpan
+}
+
+type stepSpan struct {
+	ctx  context.Context
+	span trace.Span
+}
 
 func newSteps(r *run) *steps {
 	r.with(func() { r.st["steps"] = []any{} })
-	return &steps{r}
+	return &steps{r: r, open: map[string]stepSpan{}}
 }
 
 func (s *steps) entry(name string) map[string]any {
@@ -185,11 +204,72 @@ func (s *steps) entry(name string) map[string]any {
 }
 
 func (s *steps) start(ctx context.Context, name string) error {
+	s.beginSpan(ctx, name)
 	s.r.with(func() {
 		e := s.entry(name)
 		e["phase"], e["startedAt"] = "Running", iso()
 	})
-	return s.r.patch(ctx)
+	return s.r.patch(s.stage(ctx, name))
+}
+
+// beginSpan opens the step's span under the run's root span (or under ctx, when the steps were built
+// without a root).
+func (s *steps) beginSpan(ctx context.Context, name string) {
+	parent := s.root
+	if parent == nil {
+		parent = ctx
+	}
+	sctx, span := tracing.Start(parent, "nightly-review."+name)
+	s.mu.Lock()
+	s.open[name] = stepSpan{sctx, span}
+	s.mu.Unlock()
+}
+
+// stage is the context to run step name's work under: ctx itself when no span is open for it (tracing
+// off, or the step has not started), so callers never need to know.
+func (s *steps) stage(ctx context.Context, name string) context.Context {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if o, ok := s.open[name]; ok && o.span.SpanContext().IsValid() {
+		return o.ctx
+	}
+	return ctx
+}
+
+// endSpan closes step name's span with its phase. The step's message is NOT recorded: it carries error
+// text, which can quote a model's reply or a URL. A step that never started gets a span of no length, so
+// a skipped step is visible in the trace as skipped.
+func (s *steps) endSpan(name, phase string) {
+	s.mu.Lock()
+	o, ok := s.open[name]
+	delete(s.open, name)
+	s.mu.Unlock()
+	if !ok {
+		parent := s.root
+		if parent == nil {
+			parent = context.Background()
+		}
+		_, span := tracing.Start(parent, "nightly-review."+name)
+		o = stepSpan{parent, span}
+	}
+	o.span.SetAttributes(attribute.String("nightly_review.step.phase", phase))
+	if phase == "Failed" {
+		o.span.SetStatus(codes.Error, "")
+	}
+	o.span.End()
+}
+
+// closeOpen ends every span still open, as Failed: a return path that left a step running.
+func (s *steps) closeOpen() {
+	s.mu.Lock()
+	names := make([]string, 0, len(s.open))
+	for n := range s.open {
+		names = append(names, n)
+	}
+	s.mu.Unlock()
+	for _, n := range names {
+		s.endSpan(n, "Failed")
+	}
 }
 
 // end records an outcome. No patch here: every end is followed by the next start or by the run's own
@@ -198,6 +278,7 @@ func (s *steps) end(name, phase, message string) {
 	if phase == "" {
 		phase = "Succeeded"
 	}
+	s.endSpan(name, phase)
 	s.r.with(func() {
 		e := s.entry(name)
 		now := iso()
@@ -217,12 +298,17 @@ func logLine(ctx context.Context, msg string) { logging.Print(ctx, msg) }
 
 // Main runs one review and returns the process exit code. An error no step handles — the Python
 // service's uncaught exception — is logged and exits 1, leaving the run's record as it stood.
+//
+// The run is one trace: a root span "nightly-review.run" (traces.go), with a child per step. Main
+// flushes the pipeline before it returns, so the spans of a process that exits right after are exported.
 func Main(ctx context.Context) int {
+	ctx, finish := startTrace(ctx)
 	code, err := mainRun(ctx)
 	if err != nil {
 		logLine(ctx, fmt.Sprintf("[run] unhandled error: %s", py.ExcString(err)))
-		return 1
+		code = 1
 	}
+	finish(code)
 	return code
 }
 
@@ -282,11 +368,21 @@ func mainRun(ctx context.Context) (int, error) {
 	r := &run{api: api, name: runName, ev: py.NewOMap()}
 	r.st = map[string]any{"phase": "Running", "startedAt": py.Isoformat(to), "evidence": r.ev}
 	st := newSteps(r)
+	st.root = ctx // the run's root span (Main), the parent of every step span
+	defer st.closeOpen()
+	rootSpan := trace.SpanFromContext(ctx)
+	rootSpan.SetAttributes(attribute.String("nightly_review.run", runName))
+	defer func() {
+		var phase string
+		r.with(func() { phase, _ = r.st["phase"].(string) })
+		rootSpan.SetAttributes(attribute.String("nightly_review.phase", phase))
+	}()
 	stop := onTerminate(ctx, r)
 	defer stop()
 	if err := st.start(ctx, "gather"); err != nil {
 		return 1, err
 	}
+	ctx = st.stage(ctx, "gather")
 
 	token := autopilot.ServiceJWT(ctx)
 	rawQueries, set := os.LookupEnv("CLICKHOUSE_QUERIES")
@@ -303,9 +399,15 @@ func mainRun(ctx context.Context) (int, error) {
 	}
 
 	blocks := map[string]string{}
-	chBody, chStats := clickhouse(ctx, queries, window)
-	sessions, ksStats := kagentSessions(ctx, api, window, 200)
-	kBody, kStats := kubernetes(ctx, api)
+	sctx, endSource := sourceSpan(ctx, "clickhouse")
+	chBody, chStats := clickhouse(sctx, queries, window)
+	endSource(chStats)
+	sctx, endSource = sourceSpan(ctx, "kagent-sessions")
+	sessions, ksStats := kagentSessions(sctx, api, window, 200)
+	endSource(ksStats)
+	sctx, endSource = sourceSpan(ctx, "kubernetes")
+	kBody, kStats := kubernetes(sctx, api)
+	endSource(kStats)
 	r.setEvidence("clickhouse", chStats)
 	if chBody != "" {
 		blocks["clickhouse"] = chBody
@@ -331,21 +433,23 @@ func mainRun(ctx context.Context) (int, error) {
 	discover := synchealth.Discoverer(clients.Paths)
 	for _, src := range []struct {
 		name string
-		read func() readResult
+		read func(context.Context) readResult
 	}{
-		{failures.IncidentsSource, func() readResult {
+		{failures.IncidentsSource, func(ctx context.Context) readResult {
 			b, s := failures.Incidents(ctx, api, window)
 			return readResult{b, s, nil}
 		}},
-		{failures.CompositionsSource, func() readResult {
+		{failures.CompositionsSource, func(ctx context.Context) readResult {
 			b, s, f := failures.Compositions(ctx, api, discover, window, targets.BlueprintOrgs(nil), nil)
 			return readResult{b, s, f}
 		}},
 	} {
-		res, err := safely(src.read)
+		sctx, endSource := sourceSpan(ctx, src.name)
+		res, err := safely(func() readResult { return src.read(sctx) })
 		if err != nil {
 			res = readResult{"", map[string]any{"ok": false, "error": py.Trunc(proposals.RedactString(py.ExcString(err)), 300)}, nil}
 		}
+		endSource(res.stats)
 		r.setEvidence(src.name, res.stats)
 		if res.body != "" {
 			blocks[src.name] = res.body
@@ -364,13 +468,15 @@ func mainRun(ctx context.Context) (int, error) {
 		stats map[string]any
 		props []map[string]any
 	}
+	sctx, endSource = sourceSpan(ctx, synchealth.Source)
 	sres, err := safely(func() syncResult {
-		b, s, p := synchealth.Gather(ctx, api, discover, time.Time{}, nil, -1)
+		b, s, p := synchealth.Gather(sctx, api, discover, time.Time{}, nil, -1)
 		return syncResult{b, s, p}
 	})
 	if err != nil {
 		sres = syncResult{"", map[string]any{"ok": false, "error": py.Trunc(proposals.RedactString(py.ExcString(err)), 300)}, nil}
 	}
+	endSource(sres.stats)
 	r.setEvidence(synchealth.Source, sres.stats)
 	if sres.body != "" {
 		blocks[synchealth.Source] = sres.body
@@ -422,6 +528,7 @@ func mainRun(ctx context.Context) (int, error) {
 	if err := st.start(ctx, "analyse"); err != nil {
 		return 1, err
 	}
+	ctx = st.stage(ctx, "analyse")
 	type analysed struct {
 		assessments []analysis.Assessment
 		stats       map[string]any
@@ -514,6 +621,7 @@ func mainRun(ctx context.Context) (int, error) {
 		if err := st.start(ctx, "ask"); err != nil {
 			return err
 		}
+		ctx = st.stage(ctx, "ask")
 		components := py.NewOMap()
 		for _, k := range targets.Blueprints.Keys() {
 			v, _ := targets.Blueprints.Get(k)
@@ -546,6 +654,7 @@ func mainRun(ctx context.Context) (int, error) {
 		if err := st.start(ctx, "validate"); err != nil {
 			return err
 		}
+		ctx = st.stage(ctx, "validate")
 		var verr error
 		kept, notes, verr = proposals.ValidateBatch(payload,
 			func(p any) error { return jsonschema.Validate(p, prompt.ResponseSchema) },
@@ -669,6 +778,7 @@ func mainRun(ctx context.Context) (int, error) {
 		if err := st.start(ctx, "publish"); err != nil {
 			return 1, err
 		}
+		ctx = st.stage(ctx, "publish")
 		// Resolved ONCE per run rather than per proposal: the BuilderPublish kind is version-pinned by the
 		// portal release that shipped it, and a run that published ten proposals should not make ten
 		// identical discovery calls — nor straddle a version change halfway through a night.
@@ -707,6 +817,7 @@ func mainRun(ctx context.Context) (int, error) {
 	if err := st.start(ctx, "record"); err != nil {
 		return 1, err
 	}
+	ctx = st.stage(ctx, "record")
 	created, superseded, refs, err := record(ctx, api, runName, plan, claims, service)
 	if err != nil {
 		return 1, err
@@ -737,6 +848,10 @@ func mainRun(ctx context.Context) (int, error) {
 	if err := r.patch(ctx); err != nil {
 		return 1, err
 	}
+	rootSpan.SetAttributes(attribute.Int("nightly_review.proposals.created", created),
+		attribute.Int("nightly_review.proposals.deduplicated", deduped),
+		attribute.Int("nightly_review.proposals.superseded", superseded),
+		attribute.Int("nightly_review.sources.degraded", len(degraded)))
 	if degraded == nil {
 		degraded = []string{}
 	}
@@ -945,6 +1060,7 @@ func recordServiceOnly(ctx context.Context, r *run, st *steps, service []map[str
 	if err := st.start(ctx, "record"); err != nil {
 		return err
 	}
+	ctx = st.stage(ctx, "record")
 	err := func() error {
 		plan, deduped, _, err := planOf(ctx, r.api, r.name, service)
 		if err != nil {
@@ -1052,6 +1168,7 @@ func terminate(ctx context.Context, r *run, sig os.Signal) {
 			num = int(s)
 		}
 		logLine(ctx, fmt.Sprintf("[run] terminated by signal %d; recorded as Failed", num))
+		abandonTrace(143) // Exit does not return: the spans leave first
 		Exit(143)
 	}()
 	_ = r.patch(ctx)

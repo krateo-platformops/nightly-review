@@ -21,6 +21,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	"github.com/krateo-platformops/nightly-review/internal/py"
+	"github.com/krateo-platformops/nightly-review/internal/tracing"
 )
 
 // APIError is kubernetes.client.ApiException: the HTTP status the apiserver answered.
@@ -110,6 +111,9 @@ func InCluster() (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A span per apiserver request, when tracing is on. This client opens no watch, so there is no flood
+	// of spans nobody reads; a run makes a bounded number of reads and patches.
+	hc.Transport = tracing.WrapTransport(hc.Transport, "kube")
 	return &Client{host: strings.TrimRight(cfg.Host, "/"), http: hc}, nil
 }
 

@@ -99,6 +99,10 @@ func connect(t *testing.T, api kube.CustomObjects, core kube.ConfigMaps) {
 	set(t, &Connect, func() (*Clients, error) { return &Clients{API: api, Core: core}, nil })
 }
 
+// driveCanary, when set, is planted in everything a trace must never carry: the service JWT, a ClickHouse
+// row (so it reaches the prompt), the model's raw reply and the text of a model failure.
+var driveCanary string
+
 // drive runs Main on every rich path, returning the fake apiserver and what the run sent out.
 func drive(t *testing.T, askFails bool, extra ...map[string]any) *driven {
 	t.Helper()
@@ -140,7 +144,15 @@ func drive(t *testing.T, askFails bool, extra ...map[string]any) *driven {
 	t.Setenv("CLICKHOUSE_QUERIES", `{"errors": "SELECT 1 WHERE t BETWEEN '{from}' AND '{to}'"}`)
 	set(t, &evidence.ClickhouseURL, "http://clickhouse.invalid")
 	set(t, &evidence.MaxChars, 10)
-	set(t, &evidence.Post, func(context.Context, string, int) (string, error) { return "[\"svc\", 5]\n[\"svc2\", 3]\n", nil })
+	if driveCanary != "" {
+		set(t, &evidence.MaxChars, 100000) // the canary must reach the prompt
+	}
+	set(t, &evidence.Post, func(context.Context, string, int) (string, error) {
+		if driveCanary != "" {
+			return "[\"svc\", 5]\n[\"svc2\", \"" + driveCanary + "-row\"]\n", nil
+		}
+		return "[\"svc\", 5]\n[\"svc2\", 3]\n", nil
+	})
 
 	// kagent: one busy agent and one deployed-never-used, the questions read on its richest path, and the
 	// analyse stage's two reads — busy has two conversations (one over the session cap), a tool result over
@@ -190,18 +202,27 @@ func drive(t *testing.T, askFails bool, extra ...map[string]any) *driven {
 	}
 	payload := map[string]any{"summary": "one real finding and one aimed at a missing repo", "proposals": proposalsOut}
 	d := &driven{api: api, logs: &bytes.Buffer{}}
-	set(t, &autopilot.ServiceJWT, func(context.Context) string { return "" })
-	set(t, &autopilot.Ask, func(_ context.Context, system, message, run, token, scope string, timeout int) (any, string, autopilot.Usage, error) {
+	jwt := ""
+	if driveCanary != "" {
+		jwt = driveCanary + "-token"
+	}
+	set(t, &autopilot.ServiceJWT, func(context.Context) string { return jwt })
+	// Traced: the production model-call span around the stand-in, as autopilot.Ask has it.
+	set(t, &autopilot.Ask, autopilot.Traced(func(_ context.Context, system, message, run, token, scope string, timeout int) (any, string, autopilot.Usage, error) {
 		d.asked = append(d.asked, askCall{scope, message})
+		raw := "{}"
+		if driveCanary != "" {
+			raw = driveCanary + "-model-output"
+		}
 		if askFails && scope == "" {
-			return nil, "", nil, py.Errorf("TimeoutError", "the reviewer did not answer")
+			return nil, "", nil, py.Errorf("TimeoutError", "the reviewer did not answer %s", raw)
 		}
 		if scope != "" {
-			return fake.DeepCopy(assessment), "{}", autopilot.Usage{"inputTokens": int64(40), "outputTokens": int64(5), "totalTokens": int64(45)}, nil
+			return fake.DeepCopy(assessment), raw, autopilot.Usage{"inputTokens": int64(40), "outputTokens": int64(5), "totalTokens": int64(45)}, nil
 		}
-		return fake.DeepCopy(payload), "{}", autopilot.TokenUsage(map[string]any{"metadata": map[string]any{"kagent_usage_metadata": map[string]any{
+		return fake.DeepCopy(payload), raw, autopilot.TokenUsage(map[string]any{"metadata": map[string]any{"kagent_usage_metadata": map[string]any{
 			"promptTokenCount": int64(9), "candidatesTokenCount": int64(3), "totalTokenCount": int64(12)}}}), nil
-	})
+	}))
 	set(t, &publish.PublishVersion, func(context.Context) (string, error) { return "v1-8-53", nil })
 	// The chart's values.yaml destinations, as the CronJob would pass them. busy's prompt is configured in
 	// a DIFFERENT repository from the one its Agent's annotation declares; kagent points at a repository
