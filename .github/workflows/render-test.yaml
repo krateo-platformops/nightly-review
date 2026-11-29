@@ -56,3 +56,24 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet pyyaml
           python3 hack/test-reviewer-path.py helm/nightly-review
+
+  otel-env:
+    # values.otel: off by default and rendering no OTEL variable; on, every variable the tracing package
+    # and the SDK read, with HOST_IP declared before the endpoint that expands it
+    # (hack/test-otel-env.py says what it renders and checks).
+    name: The CronJob sets the OTEL environment only when otel.enabled is true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.19.0
+
+      - name: OTEL env renders as specified
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          python3 hack/test-otel-env.py helm/nightly-review

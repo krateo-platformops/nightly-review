@@ -15,12 +15,38 @@ import (
 	"unicode"
 
 	_ "github.com/lib/pq" // pure Go, as pg8000 was pure Python: no libpq in the image
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/krateo-platformops/nightly-review/internal/tracing"
 )
 
 // Conn is pg8000.native.Connection as the service uses it.
 type Conn interface {
 	Run(ctx context.Context, query string, args map[string]any) ([][]any, error)
 	Close() error
+}
+
+// Traced is c with a client span around every Run, whichever Conn it is (the callers wrap what Connect
+// returns, so a stand-in is spanned too). The span names the system and counts the rows. NEVER the
+// statement or its arguments: the statements read user-authored messages, and the arguments are windows
+// and limits that say nothing a span needs. A failure is an Error status with no description.
+func Traced(c Conn) Conn { return tracedConn{c} }
+
+type tracedConn struct{ Conn }
+
+func (c tracedConn) Run(ctx context.Context, query string, args map[string]any) (out [][]any, err error) {
+	ctx, span := tracing.Start(ctx, "nightly-review.db.query", trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(attribute.String("db.system", "postgresql")))
+	defer func() {
+		span.SetAttributes(attribute.Int("nightly_review.db.rows", len(out)))
+		if err != nil {
+			span.SetStatus(codes.Error, "")
+		}
+		span.End()
+	}()
+	return c.Conn.Run(ctx, query, args)
 }
 
 // Params are pg8000.native.Connection's keyword arguments.

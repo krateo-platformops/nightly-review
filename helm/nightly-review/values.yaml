@@ -463,6 +463,32 @@ portalAdminAccess:
 decisionPolicy:
   enabled: true
 
+# OPENTELEMETRY TRACING, OFF BY DEFAULT. On, each CronJob run is one trace exported over OTLP/HTTP to the
+# node-local collector agent (http://$(HOST_IP):4318, HOST_IP from the node the pod runs on):
+#
+#   nightly-review.run                 the root span, one per run
+#     nightly-review.<step>            gather, analyse, ask, validate, publish, record
+#       nightly-review.source.<name>   each evidence source under the gather
+#       nightly-review.model.call      each model call, through the agent gateway over A2A
+#       clickhouse / kube / github     a client span per HTTP call (and one per Postgres read)
+#
+# Spans carry names, counts and ids, and nothing else: never a prompt, a reply, a proposal's text, a
+# credential, an Authorization header or an error's text. traceparent is sent only to in-cluster hosts
+# (the agent gateway, ClickHouse, the apiserver); GitHub's API gets a client span and no trace header.
+# Log records written inside a span carry its trace_id and span_id. The process flushes its spans before
+# the Job's pod exits.
+#
+# `enabled: true` sets OTEL_ENABLED, OTEL_TRACING_ENABLED, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_TRACES_SAMPLER,
+# OTEL_SERVICE_NAME and SERVICE_VERSION (the image tag) on the CronJob's container, plus HOST_IP. It is a
+# CronJob env change: the next Job picks it up, no running pod is touched.
+otel:
+  enabled: false
+  # OTEL_TRACES_SAMPLER, read by the SDK. parentbased_always_on keeps every root (each run is one) and
+  # follows an inbound parent's decision otherwise.
+  tracesSampler: parentbased_always_on
+  # OTEL_SERVICE_NAME: service.name on every span.
+  serviceName: nightly-review
+
 resources:
   requests: { cpu: 100m, memory: 256Mi }
   limits:   { memory: 1Gi }

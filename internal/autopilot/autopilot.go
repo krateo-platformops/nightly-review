@@ -26,12 +26,18 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/krateo-platformops/nightly-review/internal/env"
 	"github.com/krateo-platformops/nightly-review/internal/httpx"
 	"github.com/krateo-platformops/nightly-review/internal/logging"
 	"github.com/krateo-platformops/nightly-review/internal/py"
 	"github.com/krateo-platformops/nightly-review/internal/pyre"
+	"github.com/krateo-platformops/nightly-review/internal/tracing"
 )
 
 // Configuration.
@@ -262,8 +268,34 @@ func TokenUsage(result any) Usage {
 // `params.metadata.systemPrompt`, which kagent 0.10.1 never reads: its request converter builds the ADK
 // turn from `message.parts` alone. So every run until then was answered by a model that had seen NOT ONE
 // LINE of the instructions. The contract survived only because the user message renders the schema.
-var Ask = func(ctx context.Context, system, userMessage, runName, token, scope string, timeout int) (any, string, Usage, error) {
-	return ask(ctx, system, userMessage, runName, token, scope, timeout)
+var Ask = Traced(ask)
+
+// AskFn is the shape of Ask.
+type AskFn = func(ctx context.Context, system, userMessage, runName, token, scope string, timeout int) (any, string, Usage, error)
+
+// Traced is f wrapped in the model-call span. It is separate from Ask so a test that stands in for the
+// reviewer can keep the span, and assert what it does and does not carry.
+//
+// ONE SPAN PER MODEL CALL, with sizes and ids. NOT the prompt, the answer, the token or an error's text:
+// the prompt carries a corpus that has held credentials, the answer is model output, and a failure's text
+// can quote either. The A2A request itself is the HTTP client span beneath this one. scope is the agent
+// key an analyse call is about, "" for the main review.
+func Traced(f AskFn) AskFn {
+	return func(ctx context.Context, system, userMessage, runName, token, scope string, timeout int) (any, string, Usage, error) {
+		ctx, span := tracing.Start(ctx, "nightly-review.model.call", trace.WithSpanKind(trace.SpanKindClient),
+			trace.WithAttributes(
+				attribute.String("nightly_review.run", runName),
+				attribute.String("nightly_review.model.scope", scope),
+				attribute.Int("nightly_review.model.prompt_chars", utf8.RuneCountInString(system)+utf8.RuneCountInString(userMessage)),
+			))
+		defer span.End()
+		payload, raw, usage, err := f(ctx, system, userMessage, runName, token, scope, timeout)
+		span.SetAttributes(attribute.Int("nightly_review.model.response_chars", utf8.RuneCountInString(raw)))
+		if err != nil {
+			span.SetStatus(codes.Error, "")
+		}
+		return payload, raw, usage, err
+	}
 }
 
 func ask(ctx context.Context, system, userMessage, runName, token, scope string, timeout int) (any, string, Usage, error) {

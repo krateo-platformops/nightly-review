@@ -557,6 +557,38 @@
           "default": true
         }
       }
+    },
+    "otel": {
+      "type": "object",
+      "title": "OpenTelemetry tracing",
+      "description": "Exports each run's spans over OTLP/HTTP to the node-local collector agent at http://$(HOST_IP):4318. Off unless enabled is true: nothing renders and no tracer is registered. No key here carries a schema default on purpose: core-provider writes a schema default into the live composition as an instance value, so the defaults live in values.yaml only (enabled false, tracesSampler parentbased_always_on, serviceName nightly-review).",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "Tracing enabled",
+          "description": "Sets OTEL_ENABLED, OTEL_TRACING_ENABLED, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_TRACES_SAMPLER, OTEL_SERVICE_NAME, SERVICE_VERSION and HOST_IP on the CronJob's container."
+        },
+        "tracesSampler": {
+          "type": "string",
+          "title": "Traces sampler",
+          "description": "OTEL_TRACES_SAMPLER, read by the OpenTelemetry SDK. parentbased_always_on keeps every root span and follows an inbound parent's decision otherwise.",
+          "enum": [
+            "always_on",
+            "always_off",
+            "traceidratio",
+            "parentbased_always_on",
+            "parentbased_always_off",
+            "parentbased_traceidratio"
+          ]
+        },
+        "serviceName": {
+          "type": "string",
+          "title": "Service name",
+          "minLength": 1,
+          "description": "OTEL_SERVICE_NAME: service.name on every span."
+        }
+      }
     }
   }
 }

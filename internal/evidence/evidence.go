@@ -30,6 +30,10 @@ import (
 	"github.com/krateo-platformops/nightly-review/internal/proposals"
 	"github.com/krateo-platformops/nightly-review/internal/py"
 	"github.com/krateo-platformops/nightly-review/internal/pyre"
+	"github.com/krateo-platformops/nightly-review/internal/tracing"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Configuration, read once at start as the Python module read it at import.
@@ -244,8 +248,14 @@ func Clickhouse(ctx context.Context, queries *py.OMap, window prompt.Window) (st
 			continue
 		}
 		bound := strings.ReplaceAll(strings.ReplaceAll(sql, "{from}", ChTime(window.From)), "{to}", ChTime(window.To))
-		text, err := Post(ctx, bound+"\nFORMAT JSONCompactEachRow", MaxRows)
+		// One span per configured query: its name (an id from the chart's values) and its row count. Never
+		// the SQL, which is `bound`, and never an error's text.
+		qctx, qspan := tracing.Start(ctx, "nightly-review.clickhouse.query",
+			trace.WithAttributes(attribute.String("nightly_review.query.name", name)))
+		text, err := Post(qctx, bound+"\nFORMAT JSONCompactEachRow", MaxRows)
 		if err != nil {
+			qspan.SetStatus(codes.Error, "")
+			qspan.End()
 			addErr(fmt.Sprintf("%s: %s; ", name, err.Error()))
 			continue
 		}
@@ -255,6 +265,8 @@ func Clickhouse(ctx context.Context, queries *py.OMap, window prompt.Window) (st
 				rows = append(rows, ln)
 			}
 		}
+		qspan.SetAttributes(attribute.Int("nightly_review.query.rows", len(rows)))
+		qspan.End()
 		stats["queried"] = py.Int(stats["queried"]) + 1
 		stats["returned"] = py.Int(stats["returned"]) + int64(len(rows))
 		ran[name] = bound
@@ -709,6 +721,7 @@ func KagentSessions(ctx context.Context, api kube.CustomObjects, window prompt.W
 	if err != nil {
 		return nil, Stats{"ok": false, "error": py.Trunc(proposals.RedactString("session query: "+err.Error()), 300)}
 	}
+	conn = pg.Traced(conn)
 	rows, err := conn.Run(ctx, SessionSQL, map[string]any{"frm": window.From, "to": window.To, "lim": limit})
 	if err == nil {
 		// THE QUESTIONS FAIL ON THEIR OWN. A role still revoked on `event`, or a shape this reader no

@@ -232,3 +232,43 @@ func TestTheChartGrantsRunNowAndTheFailureReads(t *testing.T) {
 		t.Fatal(cron)
 	}
 }
+
+// otel is a top-level key. core-provider applies a schema default into the live composition CR as an
+// instance value, so no key under it may carry one; the defaults live in values.yaml (and the render
+// test, hack/test-otel-env.py, asserts they are what the chart documents).
+// MUTATION: a `default` anywhere under properties.otel fails this.
+func TestNoOtelSchemaKeyCarriesADefault(t *testing.T) {
+	otel := py.GetPath(testutil.JSON(t, "helm/nightly-review/values.schema.json"), "properties", "otel")
+	if !py.Has(otel, "properties") {
+		t.Fatal("otel is not declared, so this test proves nothing")
+	}
+	if d := defaults(otel, "otel"); len(d) != 0 {
+		t.Error(d)
+	}
+	values := testutil.YAML(t, "helm/nightly-review/values.yaml")
+	if got := py.GetPath(values, "otel", "enabled"); got != false {
+		t.Errorf("values.yaml otel.enabled = %v, want an explicit false", got)
+	}
+}
+
+// The variables the chart sets are the ones the tracing package reads, by name.
+// MUTATION: renaming one on either side fails this.
+func TestTheChartSetsTheVariablesTheTracingPackageReads(t *testing.T) {
+	cron := testutil.Read(t, "helm/nightly-review/templates/cronjob.yaml")
+	code := testutil.Read(t, "internal/tracing/tracing.go")
+	for _, v := range []string{"OTEL_ENABLED", "OTEL_TRACING_ENABLED", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_SERVICE_NAME", "SERVICE_VERSION"} {
+		if !strings.Contains(cron, "name: "+v) {
+			t.Errorf("the chart does not set %s", v)
+		}
+		if !strings.Contains(code, `"`+v+`"`) {
+			t.Errorf("the tracing package does not read %s", v)
+		}
+	}
+	// Read by the SDK itself, not by this module's code.
+	if !strings.Contains(cron, "name: OTEL_TRACES_SAMPLER") {
+		t.Error("the chart does not set the sampler")
+	}
+	if strings.Contains(cron, "name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") {
+		t.Error("the chart sets the traces-specific endpoint, which would win over the base one")
+	}
+}

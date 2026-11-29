@@ -202,6 +202,29 @@ spec:
                   valueFrom:
                     secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.kagentDb.passwordKey }} }
                 {{- end }}
+                {{- /* OpenTelemetry tracing (values.otel). Nothing renders while it is off, so the pod is the
+                       pre-OTel pod. dig-free on purpose: `otel: null` or a missing key means off, not a
+                       nil-pointer error. */}}
+                {{- $otel := .Values.otel | default dict }}
+                {{- if $otel.enabled }}
+                # HOST_IP first: Kubernetes expands $(HOST_IP) only from a variable declared before it.
+                - name: HOST_IP
+                  valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+                - name: OTEL_ENABLED
+                  value: "true"
+                - name: OTEL_TRACING_ENABLED
+                  value: "true"
+                # OTLP/HTTP to the node-local collector agent.
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: "http://$(HOST_IP):4318"
+                - name: OTEL_TRACES_SAMPLER
+                  value: {{ $otel.tracesSampler | default "parentbased_always_on" | quote }}
+                - name: OTEL_SERVICE_NAME
+                  value: {{ $otel.serviceName | default "nightly-review" | quote }}
+                # service.version: the release, as the image tag is.
+                - name: SERVICE_VERSION
+                  value: {{ .Values.image.tag | default .Chart.AppVersion | toString | quote }}
+                {{- end }}
               volumeMounts:
                 {{- if .Values.config.authnUrl }}
                 - name: authn-token
