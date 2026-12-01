@@ -235,6 +235,7 @@ config:
       clickhouse-mcp-server: { repo: krateo-agentiko/clickhouse-mcp-server, pathPrefix: docs }
       structure-graph-mcp-server: { repo: krateo-agentiko/structure-graph-mcp-server, pathPrefix: docs }
       core-provider-chart-gate-mcp-server: { repo: krateo-agentiko/core-provider-agent, pathPrefix: docs }
+      agentiko-mcp-server: { repo: krateo-agentiko/agentiko-mcp-server, pathPrefix: docs }
       # --- platform (krateo-platformops) ------------------------------------------------------------------
       snowplow:            { repo: krateo-platformops/snowplow, pathPrefix: docs }
       authn:               { repo: krateo-platformops/authn, pathPrefix: docs }
