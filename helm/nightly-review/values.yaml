@@ -345,6 +345,7 @@ config:
       settings-page:       { repo: krateo-platformops/portal, pathPrefix: docs }
       observability-page:  { repo: krateo-platformops/portal, pathPrefix: docs }
       audit-page:          { repo: krateo-platformops/portal, pathPrefix: docs }
+      access-requests-page: { repo: krateo-platformops/portal, pathPrefix: docs }
       # observability's charts/<name>, beside krateo-observability and the collector compositions.
       krateo-slo-rollup:   { repo: krateo-platformops/observability, pathPrefix: docs }
       krateo-audit-worm:   { repo: krateo-platformops/observability, pathPrefix: docs }
