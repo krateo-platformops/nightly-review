@@ -24,14 +24,16 @@ on:
 
 jobs:
   release-oci:
-    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@7da11cb60cee5cbfc7d9e8c9328692807b43cefd # 2.0.0
+    uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@2be040f314ed41a61699a6af4b7cc3d401d8845a # 3.10.2
     permissions:
       contents: read
       packages: write
     with:
       chart_version: ${{ github.event.inputs.chart_version || '' }}
       app_version: ${{ github.event.inputs.app_version || '' }}
-      # A manual run rehearses unless unticked; a tag push always publishes.
+      # A manual run rehearses unless unticked; a tag push always publishes. The reusable's input is a string
+      # (auto|true|false) and refuses an empty value; this expression always yields true or false, never empty,
+      # because the input above declares a default.
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
       # Installed by the installer, never listed in a Marketplace index.
       index_channel: none
