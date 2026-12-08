@@ -280,6 +280,7 @@ config:
       krateo-clickstack:   { repo: krateo-platformops/observability, pathPrefix: docs }
       clickhouse-operator: { repo: krateo-platformops/observability, pathPrefix: docs }
       mongodb-operator:    { repo: krateo-platformops/observability, pathPrefix: docs }
+      krateo-portal-rollup: { repo: krateo-platformops/observability, pathPrefix: docs }
       # --- the installer's own component names (component-pins.yaml), where they differ from the above ----
       # Each pinned component has an entry or a reviewed reason in drift/unmapped-components.yaml; the
       # `drift` workflow fails on a new pin that has neither. A -crd(s) component's chart lives beside
