@@ -89,7 +89,7 @@ spec:
                           HISTORICAL, NO LONGER WRITTEN. Removed from the response contract in 0.1.16
                           because the model invented it. The field stays declared on purpose: this
                           schema is structural, so deleting it would PRUNE the value from every stored
-                          proposal on its next write — and 17 entries across the proposals on 057 still
+                          proposal on its next write — and 17 entries across the proposals on a production cluster still
                           carry one. Those are the fabricated queries themselves, which are the record
                           of why the field went away. Do not read a value here as something this
                           service ran; the queries it actually issued are recorded on the ReviewRun.

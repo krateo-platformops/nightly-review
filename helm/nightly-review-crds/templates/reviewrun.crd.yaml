@@ -146,7 +146,7 @@ spec:
                         description: >-
                           THE SQL THIS SOURCE ACTUALLY RAN, by name, with the window already bound — what
                           a reviewer re-runs to disagree with a proposal. Written since 0.1.14 and PRUNED
-                          until 0.1.21 because it was never declared: every run on 057 came back with
+                          until 0.1.21 because it was never declared: every run on a production cluster came back with
                           ok/queried/returned and no queries, so the record the pull request body pointed
                           readers at did not exist. Counts and SQL only; the rows stay out of etcd.
                       questions:
