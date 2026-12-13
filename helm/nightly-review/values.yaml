@@ -327,6 +327,31 @@ config:
       # its selfservice-status/ chart. github-provider-kog's config chart is that repository's config-chart/.
       selfservice-status:  { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs/selfservice-status }
       github-provider-kog-config: { repo: krateo-blueprints/github-provider-kog, pathPrefix: docs }
+      # --- components the installer pins since 2026-12 (each repository's default branch holds a Chart.yaml
+      # with the component's name, checked 2026-12-13) ---------------------------------------------------
+      # Its chart is chart/ in its own repository.
+      agentiko-portal-mcp-server: { repo: krateo-agentiko/agentiko-portal-mcp-server, pathPrefix: docs }
+      # The selfservice blueprint's repository carries one chart per top-level directory; these nine are its
+      # <name>/Chart.yaml directories. (krateo-platformops/blueprint-contract is a different thing: the
+      # contract checker, whose only chart is charts/sample-blueprint.)
+      blueprint-contract:  { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      blueprint-rollout:   { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      blueprint-sandbox:   { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      tenant-access:       { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      tenant-admission:    { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      tenant-capacity:     { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      tenant-placement:    { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      trial-reaper:        { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      user-layouts:        { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      # cmp-usage-collector: helm/cmp-usage-collector. krateo-llm-usage-writer and otel-collector-gateway:
+      # observability's charts/<name>.
+      cmp-usage-collector: { repo: krateo-platformops/cmp-usage-collector, pathPrefix: docs }
+      krateo-llm-usage-writer: { repo: krateo-platformops/observability, pathPrefix: docs }
+      otel-collector-gateway: { repo: krateo-platformops/observability, pathPrefix: docs }
+      # The saas repository's charts/<name>, published to oci://ghcr.io/krateo-platformops/krateo-saas.
+      krateo-scheduled-export: { repo: krateo-platformops/saas, pathPrefix: docs }
+      krateo-secret-stores:    { repo: krateo-platformops/saas, pathPrefix: docs }
+      krateo-tag-governance:   { repo: krateo-platformops/saas, pathPrefix: docs }
       # --- components the installer pins since 2026-10 (checked against each repository's Chart.yaml,
       # 2026-11-10) ------------------------------------------------------------------------------------
       # The portal's page charts: each is helm/<name> in the portal repository, released with it (1.8.x).
