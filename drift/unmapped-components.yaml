@@ -27,7 +27,7 @@ unmapped:
 notPinned:
   tk-swarm-ro: >-
     A hand-applied benchmark probe Agent (no labels, no chart, no repository); not product. Deleted from
-    krateo-057 on 2026-11-12, kept here while its past sessions and logs can still be reviewed.
+    the production cluster on 2026-11-12, kept here while its past sessions and logs can still be reviewed.
   "*-bench": >-
     Benchmark profiles of product agents (autopilot-bench, incident-agent-bench, k8s-agent-bench,
     helm-agent-bench). Product content is not derived from benchmark traffic, and the analysis excludes

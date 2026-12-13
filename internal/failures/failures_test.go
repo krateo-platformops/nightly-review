@@ -2,7 +2,7 @@ package failures_test
 
 // The day's real failures: Incidents and Compositions as evidence, blueprint destinations derived from
 // CompositionDefinitions (tests/test_failures.py; the manual-run and chart cases are in packages review
-// and chart). The fixtures are trimmed copies of real objects on krateo-057 on 2026-10-05.
+// and chart). The fixtures are trimmed copies of real objects on a production cluster on 2026-10-05.
 
 import (
 	"context"
