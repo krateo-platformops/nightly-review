@@ -3,7 +3,7 @@
 // the transcript — is what reaches the main review.
 //
 // WHY A SEPARATE STAGE AND NOT A BIGGER CORPUS. #32 put the text of people's questions into the main
-// review's corpus, and on 057 it read 26 questions against 323 events it was not allowed to look at — the
+// review's corpus, and on a production cluster it read 26 questions against 323 events it was not allowed to look at — the
 // agent replies, the tool calls, the tool results, which are where "was this person served?" is actually
 // answered — and even that much overran its cap. Full conversations are an order of magnitude larger
 // again. Poured into the main call they would evict the telemetry that is the review's proven signal, so
@@ -535,7 +535,7 @@ func conversation(ordinal int, conv *rawConv, lines []string, authors []any, fac
 // kagent 0.10.1: with spec.declarative.promptTemplate set, systemMessage is a Go text/template whose
 // include("alias/key") reads a key of a ConfigMap in the AGENT'S namespace, listed in
 // promptTemplate.dataSources; the included text is inserted verbatim, never re-templated. Every
-// production agent on 057 is built that way. RESOLVED HERE, NOT READ FROM kagent's RENDERED OUTPUT: the
+// production agent on a production cluster is built that way. RESOLVED HERE, NOT READ FROM kagent's RENDERED OUTPUT: the
 // controller writes the resolved prompt into the agent's config SECRET, and this service does not read
 // Secrets. So the template is re-evaluated here for the actions kagent actually offers — include,
 // .AgentName, .AgentNamespace, .Description — and anything else is marked, visibly, as not resolved.

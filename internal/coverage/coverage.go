@@ -1,7 +1,7 @@
 // Package coverage says how much of the night the review actually saw, counted by the service and said
 // in words.
 //
-// WHY THIS EXISTS. rr-20260930-0200, the first analysis run on 057, cut 2,469,686 characters out of the
+// WHY THIS EXISTS. rr-20260930-0200, the first analysis run on a production cluster, cut 2,469,686 characters out of the
 // agent-analysis stage, left two agents unanalysed for the agent cap and one for a failed call, and
 // folded all forty of kagent-sessions' questions into that analysis. The model saw a small fraction of
 // the conversations, and its summary read like a full review. Every number needed to say otherwise was

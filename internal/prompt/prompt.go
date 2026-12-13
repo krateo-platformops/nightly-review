@@ -20,14 +20,14 @@ import (
 )
 
 // AlertAPIVersion is THE ONE ALERT KIND (#24). The prompt used to say "Alert" and stop, so the model
-// filled the gap from its training data: of the thirteen Alert proposals on 057 on 2026-09-29, NOT ONE
+// filled the gap from its training data: of the thirteen Alert proposals on a production cluster on 2026-09-29, NOT ONE
 // was right — eleven were monitoring.coreos.com/v1 PrometheusRules and two were Alerts in a
 // `monitoring.krateo.io/v1alpha1` group the model invented. Neither exists here. The platform's alerts
 // are observability.krateo.io/v1alpha1 Alerts, which a controller turns into HyperDX alerts over
 // ClickHouse logs. A proposal of any other kind would merge cleanly and then never fire, which is worse
 // than no proposal — it reads as coverage.
 //
-// The spec below is the LIVE CRD's, read from 057 (`kubectl get crd alerts.observability.krateo.io`,
+// The spec below is the LIVE CRD's, read from a production cluster (`kubectl get crd alerts.observability.krateo.io`,
 // 2026-09-29), not recalled. proposals.AlertKindViolation refuses anything else in change.content, so
 // this text is the ask and that function is the check; when the CRD grows a field, update both.
 const AlertAPIVersion = "observability.krateo.io/v1alpha1"

@@ -56,7 +56,7 @@ var SecretPatterns = []secretPattern{
 	{pyre.MustCompile(`\b([a-zA-Z][a-zA-Z0-9+.\-]*://[^\s:/@]+):[^\s/@]+@`, 0), `\1:<REDACTED>@`},
 	// THE KEY MAY BE PART OF A LONGER NAME. The pattern used to open with `\b(password|…)`, and `\b` does
 	// not fire between `_` and a letter or inside PGPASSWORD — so DB_PASSWORD=, PGPASSWORD=,
-	// MY_API_KEY= and CLICKHOUSE_PASSWORD= all passed untouched (found on 057, 2026-09-29, where
+	// MY_API_KEY= and CLICKHOUSE_PASSWORD= all passed untouched (found on a production cluster, 2026-09-29, where
 	// KAGENT_DB_PASSWORD holds admin's password and tool output is where an `env` dump lands). Any
 	// identifier CONTAINING a key word now matches, and the value runs to whitespace or a quote, so a
 	// password with punctuation is not redacted halfway. `token` and `secret_key` joined 2026-09-30: the
@@ -292,7 +292,7 @@ func MustFingerprint(p any) string {
 // ---------------------------------------------------------------------------------------------
 // 3b. SUBJECT — what a proposal is ABOUT, independent of where it would land
 // ---------------------------------------------------------------------------------------------
-// THE TARGET WAS NEVER A STABLE KEY FOR A FINDING, and the proposals on 057 are the measurement. One
+// THE TARGET WAS NEVER A STABLE KEY FOR A FINDING, and the proposals on a production cluster are the measurement. One
 // chart-inspector failure produced five Alert proposals across four repositories, four of them still
 // open on 2026-09-29 — each a different target key, so each one looked new, and none superseded
 // another. What stays the same is the FINDING: which component, failing how.
@@ -349,7 +349,7 @@ func NormaliseSubject(value any) (string, bool) {
 }
 
 // SubjectKey is (kind, subject), or "", false — AND AN ABSENT SUBJECT MUST NEVER BE A KEY. The twenty
-// proposals on 057 that predate this field all carry no subject; if a missing subject compared equal to
+// proposals on a production cluster that predate this field all carry no subject; if a missing subject compared equal to
 // another missing subject, the first new proposal of each kind would supersede every legacy one of that
 // kind in one night.
 //
@@ -434,7 +434,7 @@ func contains(xs []string, s string) bool {
 // ---------------------------------------------------------------------------------------------
 // 3c. THE ALERT KIND (#24)
 // ---------------------------------------------------------------------------------------------
-// Kinds and groups that are alert-shaped and dead here. Every one of the thirteen Alert proposals on 057
+// Kinds and groups that are alert-shaped and dead here. Every one of the thirteen Alert proposals on a production cluster
 // on 2026-09-29 was one of these; see prompt.AlertKind for why none of them can fire on this platform.
 var (
 	forbiddenAlertKinds  = map[string]bool{"PrometheusRule": true}

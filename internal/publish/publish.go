@@ -55,7 +55,7 @@ var PublishVersion = func(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// SERVED, NEVER STORAGE. On 057 this CRD carries two versions: the composition version that is
+	// SERVED, NEVER STORAGE. On a production cluster this CRD carries two versions: the composition version that is
 	// actually served, and `vacuum` — which is marked storage:true and served:FALSE, and carries no spec
 	// schema at all. Preferring the storage version, which is the reflex, returns `vacuum` and every claim
 	// then fails with "no matches for kind". Measured on the cluster rather than reasoned about.

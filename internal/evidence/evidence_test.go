@@ -570,7 +570,7 @@ func TestABenchAgentsQuestionsNeverReachTheReview(t *testing.T) {
 
 // A day of bench traffic and no human question is a quiet night, not an unreadable corpus. The census
 // once counted the bench agent's events while the rows dropped them, so this tripped "no question
-// recognised ... the stored event shape may have changed" (krateo-057, 2026-11-26 02:00Z).
+// recognised ... the stored event shape may have changed" (a production cluster, 2026-11-26 02:00Z).
 func TestBenchTrafficAloneIsNotAnUnreadableCorpus(t *testing.T) {
 	t.Setenv("AGENT_ANALYSIS_EXCLUDE_AGENTS", "*-bench")
 	conn := &fake.Conn{Answer: func(q string, _ map[string]any) ([][]any, error) {

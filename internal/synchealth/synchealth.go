@@ -267,7 +267,7 @@ type PathGetter interface {
 }
 
 // Discoverer reads the API's discovery documents: every version the group serves, PREFERRED FIRST,
-// because a group's kinds need not share one — on 057 github.krateo.io serves its resources at
+// because a group's kinds need not share one — on a production cluster github.krateo.io serves its resources at
 // v2022-11-28 and their Configurations at v1alpha1, so a scan of the preferred version alone would never
 // see a Configuration. A kind is taken at the first version that serves it. Discovery needs no RBAC
 // beyond being authenticated. A variable so a test can stand in for discovery.

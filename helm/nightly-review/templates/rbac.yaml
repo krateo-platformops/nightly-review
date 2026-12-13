@@ -35,7 +35,7 @@ rules:
     verbs: ["get", "list", "create", "patch"]
   {{- if gt (int .Values.config.agentAnalysis.maxAgents) 0 }}
   # AN AGENT'S PROMPT IS MOSTLY IN A CONFIGMAP. kagent's promptTemplate include("alias/key") reads keys
-  # of ConfigMaps in the Agent's own namespace, and on 057 every production agent's systemMessage is a
+  # of ConfigMaps in the Agent's own namespace, and on a production cluster every production agent's systemMessage is a
   # single include — the 1-49k characters the analysis needs are in the ConfigMap. `get` only: the
   # stage reads the names an Agent's dataSources list, so it never needs to enumerate. This namespace
   # only, and narrowed to named ConfigMaps when config.agentAnalysis.promptConfigMaps lists them.
@@ -224,7 +224,7 @@ subjects:
 # The status verbs stay: they are what an admin with kubectl, or a later portal that can reach the
 # subresource, would use, and removing them would break both for no gain.
 #
-# BOUND, NOT AGGREGATED, because of how admin identity is actually wired. On 057 the portal chart binds
+# BOUND, NOT AGGREGATED, because of how admin identity is actually wired. On a production cluster the portal chart binds
 # the `admins` group to cluster-admin (ClusterRoleBinding cluster-admin-binding-krateo-system), and the
 # admin user's authn record carries groups: [admins]. The `aggregate-to-admin` label only reaches the
 # built-in `admin` ClusterRole, which nothing binds to a Krateo group there — so an aggregated rule

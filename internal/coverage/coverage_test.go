@@ -2,7 +2,7 @@ package coverage_test
 
 // status.coverage: how much of the night the review saw, counted by the service, said in words
 // (tests/test_coverage.py). The fixture is rr-20260930-0200's status.evidence, trimmed to the fields
-// coverage reads: the first analysis run on 057, which read 21 of 65 conversations and whose summary did
+// coverage reads: the first analysis run on a production cluster, which read 21 of 65 conversations and whose summary did
 // not say so.
 
 import (
