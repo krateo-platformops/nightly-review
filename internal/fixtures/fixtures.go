@@ -1,6 +1,6 @@
 // Package fixtures holds the objects the tests read, ported from the Python suite: the 2026-10-01
 // credential outage the sync-stall check was built for (test_sync_stall.py), and the Incidents,
-// CompositionDefinitions and Compositions of 057 on 2026-10-05 (test_failures.py).
+// CompositionDefinitions and Compositions of a production cluster on 2026-10-05 (test_failures.py).
 package fixtures
 
 import (
@@ -129,7 +129,7 @@ func fts(hoursAgo float64) string {
 	return FailNow.Add(-time.Duration(hoursAgo * float64(time.Hour))).Format("2006-01-02T15:04:05Z")
 }
 
-// Incident builds one Incident as 057 recorded them.
+// Incident builds one Incident as a production cluster recorded them.
 type Incident struct {
 	Name, State   string
 	Opened, Fired float64

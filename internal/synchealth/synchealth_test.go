@@ -2,7 +2,7 @@ package synchealth_test
 
 // The sync-stall check: which conditions count, how they group, what reaches a Proposal, and that a
 // Secret is named and never read (tests/test_sync_stall.py; the cases that go through the service
-// boundary are in package review). The fixtures are shaped like 2026-10-01 on 057.
+// boundary are in package review). The fixtures are shaped like 2026-10-01 on a production cluster.
 
 import (
 	"context"

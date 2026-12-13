@@ -2,7 +2,7 @@
 // whether that repository actually exists. The second is recorded as a condition, never enforced.
 //
 // WHY EXISTENCE IS A QUESTION AT ALL. `target.repo` used to be chosen by the model, and it invents
-// repositories. Of the twenty proposals on 057 on 2026-09-29, TWELVE named a repository that does not
+// repositories. Of the twenty proposals on a production cluster on 2026-09-29, TWELVE named a repository that does not
 // exist. A reviewer reading one of those has no way to tell from the object that the pull request it
 // proposes could never be opened.
 //

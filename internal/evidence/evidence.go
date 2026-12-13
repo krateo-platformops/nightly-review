@@ -61,7 +61,7 @@ var (
 	// creates.
 	QuestionsExcludeAgents = env.Str("KAGENT_QUESTIONS_EXCLUDE_AGENTS", "")
 
-	// MaxPages bounds the page list. 057 carries 33 page roots in krateo-system against 184 Flex widgets
+	// MaxPages bounds the page list. A production cluster carries 33 page roots in krateo-system against 184 Flex widgets
 	// and 553 widget CRs in all; the roots are what a proposal would duplicate, and the rest would crowd
 	// out the telemetry the proposals are supposed to come from.
 	MaxPages = env.Int("EVIDENCE_MAX_PAGES", "100")
@@ -132,7 +132,7 @@ func digitValue(r rune) int {
 // THIS ONE LINE WAS THE WHOLE OF THE TIMEOUT. The run records its window as ISO-8601, which is right for
 // the CR, and the same string was substituted straight into SQL — so ClickHouse compared a DateTime64
 // column against '2026-09-27T14:17:43.745807+00:00' and could not prune by range, and full-scanned 13.9M
-// rows every night. Measured on 057, same predicate: the ISO literal takes 167 SECONDS, past the 120s
+// rows every night. Measured on a production cluster, same predicate: the ISO literal takes 167 SECONDS, past the 120s
 // read timeout; 'YYYY-MM-DD HH:MM:SS' takes 15.7s, and the full grouped query 2.3s.
 //
 // The ReviewRun keeps the ISO form: its CRD types the window as date-time, and the record should stay
@@ -611,7 +611,7 @@ func ReadQuestions(ctx context.Context, conn pg.Conn, window prompt.Window, stat
 	}
 	// THE PARTIAL VERSION OF THE SAME FAILURE. Two runtimes write two spellings; if one of them changes,
 	// the other still matches and the total above never reaches zero — a night would quietly lose every
-	// conversation with, on 057, 13 of 16 agents. A note, not an error: it is a suspicion, and the
+	// conversation with, on a production cluster, 13 of 16 agents. A note, not an error: it is a suspicion, and the
 	// questions that WERE read are real.
 	if silent := active - sessions; silent != 0 && silent*2 >= active {
 		stats["note"] = fmt.Sprintf("%d of %d conversation(s) active in the window had no recognisable question — "+

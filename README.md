@@ -182,7 +182,7 @@ pinned. A failed fetch fails the job. The failure lists what to add.
   model-authored counts and never fired once (#14).
 - **One alert kind.** `observability.krateo.io/v1alpha1` `Alert` is the only alert this platform
   evaluates, and its live spec is in the prompt. A PrometheusRule or a `monitoring.krateo.io` object is
-  refused with a note. All thirteen Alert proposals on 057 before this change were one of those two.
+  refused with a note. All thirteen Alert proposals on a production cluster before this change were one of those two.
 - **Proposing nothing is a valid night**, and no evidence at all is a `Failed` run. "No proposals" from
   a healthy night and from a blind one look identical and mean opposite things.
   **`PartiallyCompleted` is its own phase** for a run where some source failed.
@@ -254,7 +254,7 @@ revoked or re-scoped token and a deleted repository all show up the same way.
 ## What the agents did
 
 The `analyse` stage, between `gather` and `ask`. It exists because #32's question-only read was the
-wrong shape twice over: on 057 (rr-20260929-2033) it saw 26 questions and was barred from the 323 events
+wrong shape twice over: on a production cluster (rr-20260929-2033) it saw 26 questions and was barred from the 323 events
 that say whether they were answered, and it still overran its cap by 167,941 characters. Whole
 conversations are far bigger, so they are read one agent at a time and **never** go to the main call,
 where they would evict the ClickHouse and Kubernetes evidence that produced every proposal that night.
@@ -263,7 +263,7 @@ where they would evict the ClickHouse and Kubernetes evidence that produced ever
   `author`/`function_call` and Go `Author`/`functionCall` spellings both), with delegated sessions
   labelled as another agent's; and the agent's **current prompt**, from its `Agent` (v1alpha2): the
   `systemMessage`, with kagent's `promptTemplate` `include("alias/key")` resolved from the ConfigMaps
-  its `dataSources` name. On 057 every production agent's `systemMessage` is a single include, so the
+  its `dataSources` name. On a production cluster every production agent's `systemMessage` is a single include, so the
   1–49k characters that matter are in a ConfigMap. A `systemMessageFrom` Secret is **never** read; it is
   recorded as such.
 - **What comes back.** `failurePatterns[]` (category: misroute, refusal, wrong-or-invented,

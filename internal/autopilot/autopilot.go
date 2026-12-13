@@ -220,7 +220,7 @@ type Usage map[string]any
 // TokenUsage is {inputTokens, outputTokens, totalTokens} from one A2A event's result, or empty if it
 // carries none.
 //
-// THE OLD READER LOOKED FOR `result.usage`, WHICH KAGENT NEVER SENDS, so every ReviewRun on 057 recorded
+// THE OLD READER LOOKED FOR `result.usage`, WHICH KAGENT NEVER SENDS, so every ReviewRun on a production cluster recorded
 // zeros — a measurement of nothing, written as if it were one. kagent's python runtime serialises the
 // ADK event's usage into `metadata.kagent_usage_metadata` (promptTokenCount / candidatesTokenCount /
 // totalTokenCount) on each event that has it, and again on the final status update. The last one seen

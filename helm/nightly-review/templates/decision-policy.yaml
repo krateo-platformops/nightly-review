@@ -7,7 +7,7 @@
 # snowplow's /call builds only /apis/<g>/<v>/namespaces/<ns>/<resource>/<name> and so cannot reach the
 # status subresource. `patch` on proposals is therefore granted — and RBAC is per resource, not per
 # field, so that grant would also let the same button rewrite the evidence, the change, or the
-# fingerprint the review is deduplicated by. On 057 it is worse than theoretical: portal admins hold
+# fingerprint the review is deduplicated by. On a production cluster it is worse than theoretical: portal admins hold
 # cluster-admin through their group, so no Role narrows them at all. Admission is the only layer that
 # sees the fields, and it applies to cluster-admin too.
 #

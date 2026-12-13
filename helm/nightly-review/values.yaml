@@ -33,7 +33,7 @@ retention:
 # The evidence queries, as configuration rather than code, so they are reviewable and adaptable to your
 # ClickHouse schema without a new image. `{from}` and `{to}` are substituted; nothing else is. They
 # arrive as 'YYYY-MM-DD HH:MM:SS' in UTC, not ISO-8601: ClickHouse cannot range-prune a DateTime64
-# against an ISO literal, and on 057 that was the difference between 2.3s and a 120s timeout (#23).
+# against an ISO literal, and on a production cluster that was the difference between 2.3s and a 120s timeout (#23).
 # A query without both placeholders is refused, not run.
 # A model is never asked to author SQL against a store that has held credentials.
 #
@@ -149,7 +149,7 @@ config:
     maxCharsPerMessage: 2000     # a question, a reply, an error
     maxToolResultChars: 800      # HARD: tool results are the bulk
     maxToolArgsChars: 400
-    maxPromptChars: 60000        # autopilot's resolved prompt is ~49k on 057
+    maxPromptChars: 60000        # autopilot's resolved prompt is ~49k on a production cluster
     maxEventChars: 262144        # a stored event larger than this is not fetched at all
     timeoutSeconds: 300          # one agent's call, total
     totalSeconds: 1500           # the whole stage; agents not reached are recorded
@@ -178,7 +178,7 @@ config:
     # krateo-agentiko prompt repository is private). The KUBELET injects it as an env var through
     # secretKeyRef, optional — this chart grants the ServiceAccount no Secret read for it, and a missing
     # Secret or key just means the anonymous check. Empty name disables it. A rejected credential (401)
-    # records Unknown/CheckFailed, never "not found". On 057, gh-token/token is the platform's GitHub PAT.
+    # records Unknown/CheckFailed, never "not found". On a production cluster, gh-token/token is the platform's GitHub PAT.
     tokenSecret: { name: gh-token, key: token }
   # WHERE A KIND LANDS, when that is configuration rather than the model's choice: kind -> {repo,
   # pathPrefix}. The service REPLACES target.repo, and the directory of target.path, for these kinds
@@ -198,7 +198,7 @@ config:
   # prompt.repo, exactly; a component with no `prompt` gets none.
   #
   # SEEDED 2026-09-30 from krateo-platformops/installer chart/files/component-pins.yaml, the Installer CR's
-  # spec.components[] and the Deployments on 057; EVERY repo checked with an authenticated
+  # spec.components[] and the Deployments on a production cluster; EVERY repo checked with an authenticated
   # `gh api repos/<owner>/<name>` and every prompt.path with `gh api .../contents/<path>`. pathPrefix is
   # the repository's existing docs/ directory where it has one. Not seeded, because no repository could be
   # verified as theirs: tk-swarm-ro (hand-applied benchmark probe), the *-bench agents, the upstream-image
