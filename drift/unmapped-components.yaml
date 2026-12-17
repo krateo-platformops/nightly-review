@@ -17,6 +17,12 @@ unmapped:
     The upstream External Secrets Operator chart, pinned straight from oci://ghcr.io/external-secrets/charts
     (no Krateo wrapper, checked 2026-11-12). Same reason as cloudnative-pg: the ExternalSecrets Krateo
     components define are in those components' charts.
+  demo-pricing: >-
+    A private chart, pinned from a private chart registry and built from a private repository. This
+    repository is public and its own public-text check refuses to name that repository, so the chart's
+    default map cannot carry the destination (checked 2026-12-17). An install that wants proposals for
+    it sets config.destinations.components.demo-pricing in its own values; without that a finding
+    records NoDestination.
   kyverno: >-
     The upstream Kyverno chart, pinned straight from oci://ghcr.io/kyverno/charts (3.9.2). This platform
     never opens issues or pull requests upstream; a finding about Kyverno itself is not one it files.

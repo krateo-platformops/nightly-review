@@ -352,6 +352,18 @@ config:
       krateo-scheduled-export: { repo: krateo-platformops/saas, pathPrefix: docs }
       krateo-secret-stores:    { repo: krateo-platformops/saas, pathPrefix: docs }
       krateo-tag-governance:   { repo: krateo-platformops/saas, pathPrefix: docs }
+      # --- components the installer pins since 2026-12-14 (each mapped to the repository its published
+      # chart names in org.opencontainers.image.source, where the chart carries one, and to the directory
+      # holding a Chart.yaml with the component's name; checked 2026-12-17) ----------------------------
+      # Three more charts of the selfservice blueprint's repository, each its <name>/Chart.yaml directory.
+      child-platform-profile:     { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      child-platform-profile-crd: { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      git-provider-token:         { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      # A portal page chart: helm/blueprint-onboarding-page in the portal repository, released with it.
+      blueprint-onboarding-page:  { repo: krateo-platformops/portal, pathPrefix: docs }
+      # Its chart is chart/ in its own repository (the published chart carries no source annotation; the
+      # Chart.yaml there names the component).
+      web-search-mcp-server:      { repo: krateo-agentiko/web-search-mcp-server, pathPrefix: docs }
       # --- components the installer pins since 2026-10 (checked against each repository's Chart.yaml,
       # 2026-11-10) ------------------------------------------------------------------------------------
       # The portal's page charts: each is helm/<name> in the portal repository, released with it (1.8.x).
