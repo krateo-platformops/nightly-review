@@ -6,10 +6,12 @@ package autopilot_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -17,6 +19,7 @@ import (
 
 	A "github.com/krateo-platformops/nightly-review/internal/autopilot"
 	"github.com/krateo-platformops/nightly-review/internal/fake"
+	"github.com/krateo-platformops/nightly-review/internal/logging"
 	"github.com/krateo-platformops/nightly-review/internal/py"
 )
 
@@ -305,5 +308,108 @@ func TestADirectURLGetsNoRoutingHeaderAndNeedsNoToken(t *testing.T) {
 	}
 	if len(*got) != 1 || (*got)[0].Header.Get("x-kagent-host") != "" || (*got)[0].Header.Get("Authorization") != "" {
 		t.Fatal((*got)[0].Header)
+	}
+}
+
+// THE USER ID. The A2A call carries `X-User-Id`, taken from the `sub` of the very token it sends. Tokens
+// are built here at run time; nothing token-shaped is committed.
+
+func jwtWith(t *testing.T, payload string) string {
+	t.Helper()
+	enc := base64.RawURLEncoding.EncodeToString
+	return enc([]byte(`{"alg":"none"}`)) + "." + enc([]byte(payload)) + "." + enc([]byte("not-a-signature"))
+}
+
+func askWith(t *testing.T, host, token string) (http.Header, string) {
+	t.Helper()
+	got := gatewayAt(t, host)
+	var logged strings.Builder
+	saved := logging.Default
+	logging.Default = logging.New(&logged)
+	t.Cleanup(func() { logging.Default = saved })
+	if _, _, _, err := A.Ask(context.Background(), "sys", "msg", "rr-uid", token, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if len(*got) != 1 {
+		t.Fatalf("%d requests", len(*got))
+	}
+	return (*got)[0].Header, logged.String()
+}
+
+func TestTheUserIDIsTheSubOfTheTokenSentDirectAndThroughTheGateway(t *testing.T) {
+	tok := jwtWith(t, `{"sub":"svc-nightly","iat":1}`)
+	for _, host := range []string{"", "nightly-review-agent.krateo-system"} {
+		h, logged := askWith(t, host, tok)
+		if h.Get("X-User-Id") != "svc-nightly" {
+			t.Fatalf("host %q: X-User-Id = %q", host, h.Get("X-User-Id"))
+		}
+		if h.Get("Authorization") != "Bearer "+tok {
+			t.Fatal("the token itself is no longer sent")
+		}
+		if logged != "" {
+			t.Fatalf("a send logged %q", logged)
+		}
+	}
+}
+
+func TestNoUserIDWhenTheTokenCannotGiveOne(t *testing.T) {
+	bad := map[string]string{
+		"no token":         "",
+		"not a jwt":        "service-jwt",
+		"payload not b64":  "a.!!!.c",
+		"payload not json": "a." + base64.RawURLEncoding.EncodeToString([]byte("nope")) + ".c",
+		"no sub":           jwtWith(t, `{"iat":1}`),
+		"empty sub":        jwtWith(t, `{"sub":""}`),
+		"numeric sub":      jwtWith(t, `{"sub":42}`),
+		"newline in sub":   jwtWith(t, "{\"sub\":\"a\\nX-Evil: 1\"}"),
+		"NUL in sub":       jwtWith(t, `{"sub":"a\u0000b"}`),
+		"DEL in sub":       jwtWith(t, `{"sub":"a\u007fb"}`),
+		"invalid utf8 sub": jwtWith(t, "{\"sub\":\"a\xffb\"}"),
+	}
+	for name, tok := range bad {
+		h, logged := askWith(t, "", tok)
+		if _, present := h["X-User-Id"]; present {
+			t.Fatalf("%s: header sent: %q", name, h.Get("X-User-Id"))
+		}
+		if n := strings.Count(logged, "\n"); n != 1 || !strings.Contains(logged, "no X-User-Id sent") {
+			t.Fatalf("%s: want one log line, got %q", name, logged)
+		}
+		for _, p := range strings.Split(tok, ".") {
+			if len(p) > 3 && strings.Contains(logged, p) {
+				t.Fatalf("%s: the log line holds token content: %q", name, logged)
+			}
+		}
+	}
+}
+
+func TestTheUserIDHeaderNeverHoldsTheToken(t *testing.T) {
+	tok := jwtWith(t, `{"sub":"svc-nightly"}`)
+	h, _ := askWith(t, "", tok)
+	for _, p := range strings.Split(tok, ".") {
+		if strings.Contains(h.Get("X-User-Id"), p) {
+			t.Fatal("the header holds a part of the token")
+		}
+	}
+}
+
+func TestTheUserIDIsSentOnlyToTheA2AEndpoint(t *testing.T) {
+	// The service-JWT exchange to authn is a different request, built elsewhere; it must carry no X-User-Id.
+	savedClient, savedURL, savedPath := A.HTTPClient, A.AuthnURL, A.SATokenPath
+	t.Cleanup(func() { A.HTTPClient, A.AuthnURL, A.SATokenPath = savedClient, savedURL, savedPath })
+	dir := t.TempDir()
+	A.SATokenPath = dir + "/token"
+	if err := os.WriteFile(A.SATokenPath, []byte("sa-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	A.AuthnURL = "http://authn.test"
+	var seen http.Header
+	A.HTTPClient = fake.Client(func(r *http.Request) (*http.Response, error) {
+		seen = r.Header
+		return &http.Response{StatusCode: 200, Status: "200 OK", Header: http.Header{}, Request: r,
+			Body: io.NopCloser(strings.NewReader(`{"accessToken":"x"}`))}, nil
+	})
+	A.ServiceJWT(context.Background())
+	if seen == nil || seen.Get("X-User-Id") != "" {
+		t.Fatalf("authn call headers: %v", seen)
 	}
 }

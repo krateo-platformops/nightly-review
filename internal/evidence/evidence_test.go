@@ -744,3 +744,19 @@ func TestPostSendsTheRowCapAndCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// OWN SESSIONS ARE RECOGNISED BY THE AGENT, NEVER BY THE USER. The reviewer sends its user id on A2A calls,
+// so its sessions are stored under that name instead of a generated one; the exclusion must not care which.
+func TestOwnSessionsAreExcludedByAgentAndNotByUser(t *testing.T) {
+	for _, q := range []string{E.QuestionsSQL, E.QuestionsCensusSQL} {
+		if !strings.Contains(q, "string_to_array(:excluded, ',')") || !strings.Contains(q, "s.agent_id") {
+			t.Fatal("the own-agent exclusion is gone from a questions query")
+		}
+		if strings.Contains(q, "A2A_USER") || strings.Contains(q, "e.user_id =") && !strings.Contains(q, "s.user_id = e.user_id") {
+			t.Fatal("a questions query decides by user id")
+		}
+		if strings.Contains(strings.ReplaceAll(q, "s.user_id = e.user_id", ""), "user_id") {
+			t.Fatal("a questions query filters or selects on user_id other than to join a session's own events")
+		}
+	}
+}
