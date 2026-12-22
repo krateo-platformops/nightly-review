@@ -352,6 +352,17 @@ config:
       krateo-scheduled-export: { repo: krateo-platformops/saas, pathPrefix: docs }
       krateo-secret-stores:    { repo: krateo-platformops/saas, pathPrefix: docs }
       krateo-tag-governance:   { repo: krateo-platformops/saas, pathPrefix: docs }
+      # --- components the installer pins since 2026-12-17 (each mapped to the repository its published
+      # chart names in org.opencontainers.image.source, and to the repository that holds a Chart.yaml with
+      # the component's name; checked 2026-12-22) ----------------------------------------------------
+      # Four more charts of the selfservice blueprint's repository, each its <name>/Chart.yaml directory.
+      backup-copy:   { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      restore-check: { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      break-glass:   { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      announcements: { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      # The egress collector: charts/otel-collector-export in the observability repository, like the other
+      # otel-collector-* compositions' charts above.
+      otel-collector-export: { repo: krateo-platformops/observability, pathPrefix: docs }
       # --- components the installer pins since 2026-12-14 (each mapped to the repository its published
       # chart names in org.opencontainers.image.source, where the chart carries one, and to the directory
       # holding a Chart.yaml with the component's name; checked 2026-12-17) ----------------------------
