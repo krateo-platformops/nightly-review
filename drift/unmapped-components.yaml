@@ -26,6 +26,10 @@ unmapped:
   kyverno: >-
     The upstream Kyverno chart, pinned straight from oci://ghcr.io/kyverno/charts (3.9.2). This platform
     never opens issues or pull requests upstream; a finding about Kyverno itself is not one it files.
+  plugin-barman-cloud: >-
+    The upstream CloudNativePG barman-cloud plugin chart, pinned straight from oci://ghcr.io/cloudnative-pg/charts
+    (0.9.0; no Krateo wrapper, checked 2026-12-22). Same reason as cloudnative-pg: this platform never opens
+    issues or pull requests upstream, so a finding about the plugin itself is not one it files.
 
 # NOT INSTALLER COMPONENTS, deliberately unmapped too. The drift check cannot see these (the pins do not
 # name them), so they are recorded here to keep every unmapped decision in one reviewed place; a finding
