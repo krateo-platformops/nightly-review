@@ -135,10 +135,10 @@ spec:
                                 {{- with .Values.secrets.clickhouse.name }}
                 - name: CLICKHOUSE_USER
                   valueFrom:
-                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.clickhouse.userKey }} }
+                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.clickhouse.userKey }}, optional: true }
                 - name: CLICKHOUSE_PASSWORD
                   valueFrom:
-                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.clickhouse.passwordKey }} }
+                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.clickhouse.passwordKey }}, optional: true }
                 {{- end }}
                 {{- /* kagent's Postgres, across all users: session METADATA, and the text of
                        user-authored messages. The credential is expected to be a role granted SELECT on

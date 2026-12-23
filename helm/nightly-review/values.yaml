@@ -485,7 +485,11 @@ secrets:
   # configured once at install level and shared with portal-builder and blueprint-builder. This service
   # only asks, by creating a BuilderPublish claim. (config.targetCheck.tokenSecret is read-only use of an
   # existing token for one HEAD per repository; it never writes.)
-  clickhouse: { name: "", userKey: username, passwordKey: password }
+  # The review's own read-only ClickHouse login: krateo-observability's `nightly_reader` Secret (SELECT on
+  # otel_logs only; krateo-observability 0.1.42 and later), which must be in this release's namespace. The
+  # Secret is referenced as optional, so a platform without it still starts the job: no login is sent
+  # then and ClickHouse decides (a locked `default` refuses). Empty `name` sends no login at all.
+  clickhouse: { name: clickhouse-nightly-reader-credentials, userKey: username, passwordKey: password }
 
   # kagent's Postgres, read across every user: session METADATA, and the text of user-authored messages
   # (config.kagentQuestions). The role named here is expected to hold SELECT on `session` and `event` and
