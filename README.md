@@ -324,7 +324,7 @@ request converter uses `message.parts` only), so until this release the main rev
 
 See `helm/nightly-review/values.yaml`, and `values.schema.json`, whose defaults are what the installer
 applies. The values that matter: `clickhouseQueries` (the reviewable surface; adapt them to your
-schema), `secrets.kagentDb` (the narrow Postgres role), `reviewer.modelConfig`,
+schema), `secrets.clickhouse` (the review's own read-only login; by default krateo-observability's `nightly_reader` Secret, `clickhouse-nightly-reader-credentials`, SELECT on `otel_logs` only), `secrets.kagentDb` (the narrow Postgres role), `reviewer.modelConfig`,
 `reviewer.serviceAccount.annotations` (stamped by kagent on the reviewer Agent's own ServiceAccount, e.g.
 GKE Workload Identity; not this chart's CronJob ServiceAccount; empty renders nothing),
 `config.targetCheckApiUrl` (empty disables the existence check), `config.targetCheck.tokenSecret`
