@@ -27,13 +27,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The name of this job stays: a ruleset or a person may name it.
   destinations-vs-installer-pins:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # The decision of the step after the next one, tested on its own on every run (what a pull request touches, every event).
+      - name: The drift gate decides as written
+        run: bash hack/test-drift-gate.sh
+      # The offline tests and the repository's own record of what is left unmapped on purpose: hard everywhere.
+      - name: Offline tests and the unmapped record
+        run: |
+          go test -count=1 ./drift/
+          go test -tags drift -count=1 -v -run TestEveryNotPinnedExceptionHasAReasonAndNoDestination ./drift/
+      # The live comparison reads the installer's pins, which move without a change here. On a pull request, findings that the
+      # pull request did not cause are a warning and a line in the job summary; a pull request that touches the map or this check,
+      # a push to main, the daily run and a manual run fail on them. A failed fetch always fails. See hack/drift-gate.sh.
       - name: Destinations agree with the installer's pins
-        # -v prints the list of what to add even when the summary is all you read.
-        run: go test -tags drift -count=1 -v ./drift/
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set +e
+          go test -tags drift -count=1 -v -run TestEveryPinnedComponentHasADestinationOrAReviewedReasonAndTheRightOrg ./drift/ 2>&1 | tee "$RUNNER_TEMP/drift.out"
+          rc=${PIPESTATUS[0]}
+          set -e
+          bash hack/drift-gate.sh "$EVENT" "$rc" "$BASE" "$RUNNER_TEMP/drift.out"
