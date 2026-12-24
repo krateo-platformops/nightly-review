@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha1" // #nosec G505 -- uuid5 is defined over SHA-1 (RFC 9562); a context id, not a security use
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -298,6 +299,38 @@ func Traced(f AskFn) AskFn {
 	}
 }
 
+// userIDFromToken returns the `sub` claim of the JWT that is sent on the A2A call, for the X-User-Id
+// header, so the header can never differ from the token. The signature is deliberately not checked: this
+// is the service's own token, just received from authn, and the receiving side verifies it. When no
+// value can be taken it returns "" and a reason that contains nothing from the token.
+func userIDFromToken(token string) (user, why string) {
+	if token == "" {
+		return "", "no token"
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return "", "the token is not a JWT"
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	if err != nil {
+		return "", "the token payload is not base64url"
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(raw, &claims); err != nil {
+		return "", "the token payload is not a JSON object"
+	}
+	sub, ok := claims["sub"].(string)
+	if !ok || sub == "" {
+		return "", "the token has no string sub claim"
+	}
+	for _, r := range sub {
+		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+			return "", "the sub claim holds a control or invalid character"
+		}
+	}
+	return sub, ""
+}
+
 func ask(ctx context.Context, system, userMessage, runName, token, scope string, timeout int) (any, string, Usage, error) {
 	// The two texts we send. Kept so an echo of them can never be mistaken for the answer (below).
 	sentTexts := []string{"INSTRUCTIONS\n\n" + system, userMessage}
@@ -334,6 +367,11 @@ func ask(ctx context.Context, system, userMessage, runName, token, scope string,
 	}
 	if AutopilotA2AHost != "" {
 		req.Header.Set("x-kagent-host", AutopilotA2AHost)
+	}
+	if user, why := userIDFromToken(token); user != "" {
+		req.Header.Set("X-User-Id", user)
+	} else {
+		logging.Print(ctx, "[a2a] no X-User-Id sent: "+why)
 	}
 	resp, err := HTTPClient.Do(req)
 	if err != nil {

@@ -186,6 +186,11 @@ pinned. A failed fetch fails the job. The failure lists what to add.
 - **Proposing nothing is a valid night**, and no evidence at all is a `Failed` run. "No proposals" from
   a healthy night and from a blind one look identical and mean opposite things.
   **`PartiallyCompleted` is its own phase** for a run where some source failed.
+- **The A2A call sends its user id.** `X-User-Id` carries the `sub` of the service JWT the call sends,
+  read from that token and never from configuration; without a usable token the header is left out and
+  one line says so. kagent stores a session under that header's user, so new reviewer sessions sit under
+  the service's own username, where they used to sit under a generated per-context name. The review
+  recognises its own sessions by agent (`KAGENT_QUESTIONS_EXCLUDE_AGENTS`), not by user, so nothing it reads changes.
 - **Token usage is recorded only when the agent reports it** (`kagent_usage_metadata` on the A2A
   stream from kagent's python runtime, `adk_usage_metadata` from its Go runtime, which the reviewer
   runs on). It is absent otherwise, never zeros; the Go runtime's OpenAI provider reports no total, so
