@@ -400,6 +400,7 @@ config:
       krateo-audit-worm:   { repo: krateo-platformops/observability, pathPrefix: docs }
       krateo-certificate-probe: { repo: krateo-platformops/observability, pathPrefix: docs }
       krateo-store-backup: { repo: krateo-platformops/observability, pathPrefix: docs }
+      krateo-postgres-backup-check: { repo: krateo-platformops/observability, pathPrefix: docs }
       krateo-page-monitor: { repo: krateo-platformops/observability, pathPrefix: docs }
       otel-collector-tailsampling: { repo: krateo-platformops/observability, pathPrefix: docs }
       # The frontend repository publishes it from helm/builder-gate, co-versioned with frontend and frontend-crds.
