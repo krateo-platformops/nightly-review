@@ -395,6 +395,9 @@ config:
       observability-page:  { repo: krateo-platformops/portal, pathPrefix: docs }
       audit-page:          { repo: krateo-platformops/portal, pathPrefix: docs }
       access-requests-page: { repo: krateo-platformops/portal, pathPrefix: docs }
+      # groups-page: helm/groups-page of the portal repository, like the other page charts (its Chart.yaml `sources:` names
+      # krateo-platformops/portal; checked 2026-12-24).
+      groups-page:         { repo: krateo-platformops/portal, pathPrefix: docs }
       # observability's charts/<name>, beside krateo-observability and the collector compositions.
       krateo-slo-rollup:   { repo: krateo-platformops/observability, pathPrefix: docs }
       krateo-audit-worm:   { repo: krateo-platformops/observability, pathPrefix: docs }
@@ -425,6 +428,9 @@ config:
       keycloak-operator:       { repo: krateo-blueprints/krateo-keycloak-blueprint, pathPrefix: docs }
       keycloak-config-kog:     { repo: krateo-blueprints/keycloak-provider-kog, pathPrefix: docs }
       krateo-keycloak-realm:   { repo: krateo-blueprints/krateo-keycloak-realm, pathPrefix: docs }
+      # keycloak-upstream-realm: published to oci://ghcr.io/krateo-blueprints/charts from its own repository's helm/keycloak-upstream-realm
+      # (Chart.yaml `sources:` and `home:` name krateo-blueprints/keycloak-upstream-realm; checked 2026-12-24).
+      keycloak-upstream-realm: { repo: krateo-blueprints/keycloak-upstream-realm, pathPrefix: docs }
       krateo-capability-roles: { repo: krateo-platformops/saas, pathPrefix: docs }
       # --- pinned since 2026-11-13 (checked against the repository's Chart.yaml, 2026-11-13). The openstack
       # blueprint repository publishes openstack-capabilities from blueprints/openstack/capabilities/, a
