@@ -1,5 +1,6 @@
 {{- if .Values.decisionPolicy.enabled }}
 {{- $name := include "nightly-review.fullname" . }}
+{{- $policy := include "nightly-review.clusterName" . }}
 {{- $service := printf "system:serviceaccount:%s:%s" .Release.Namespace $name }}
 # WHAT A PERSON MAY CHANGE ON A PROPOSAL: spec.decision, and nothing else in the spec.
 #
@@ -17,11 +18,15 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: {{ $name }}-proposal-decision
+  name: {{ $policy }}-proposal-decision
 spec:
   # Fail, not Ignore: a policy that stops applying when it errors is a policy that stops applying.
   failurePolicy: Fail
   matchConstraints:
+    # This release's namespace only: the exemption below names this release's own service.
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Release.Namespace }}
     resourceRules:
       - apiGroups: ["review.krateo.io"]
         apiVersions: ["*"]
@@ -90,9 +95,9 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: {{ $name }}-proposal-decision
+  name: {{ $policy }}-proposal-decision
 spec:
-  policyName: {{ $name }}-proposal-decision
+  policyName: {{ $policy }}-proposal-decision
   validationActions: [Deny]
 {{- if .Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1/MutatingAdmissionPolicy" }}
 ---
@@ -110,11 +115,15 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
-  name: {{ $name }}-proposal-decision-stamp
+  name: {{ $policy }}-proposal-decision-stamp
 spec:
   failurePolicy: Fail
   reinvocationPolicy: Never
   matchConstraints:
+    # This release's namespace only: the exemption below names this release's own service.
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Release.Namespace }}
     resourceRules:
       - apiGroups: ["review.krateo.io"]
         apiVersions: ["*"]
@@ -144,8 +153,8 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicyBinding
 metadata:
-  name: {{ $name }}-proposal-decision-stamp
+  name: {{ $policy }}-proposal-decision-stamp
 spec:
-  policyName: {{ $name }}-proposal-decision-stamp
+  policyName: {{ $policy }}-proposal-decision-stamp
 {{- end }}
 {{- end }}

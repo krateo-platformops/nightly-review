@@ -63,6 +63,7 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet pyyaml
           python3 hack/test-reviewer-path.py helm/nightly-review
+          python3 hack/test-two-namespaces.py helm/nightly-review helm/nightly-review-crds
 
   otel-env:
     # values.otel: off by default and rendering no OTEL variable; on, every variable the tracing package

@@ -76,6 +76,12 @@ def main(chart):
                 fails.append(f"{name}: env {got!r}, want {want!r}")
             if "nightly-review-agent." in (got.get("AUTOPILOT_A2A_URL") or ""):
                 fails.append(f"{name}: the URL dials the reviewer's own Service")
+        # the pods carry a stable name label, for a network policy to name them
+        for d in yaml.safe_load_all(render("{}\n").stdout):
+            if d and d.get("kind") == "CronJob":
+                labels = (d["spec"]["jobTemplate"]["spec"]["template"].get("metadata") or {}).get("labels") or {}
+                if labels.get("app.kubernetes.io/name") != "nightly-review":
+                    fails.append(f"the pod template's labels are {labels!r}, want app.kubernetes.io/name: nightly-review")
         r = render("reviewer:\n  gateway:\n    port: \"8080\"\n", check=False)
         if r.returncode == 0 or "want integer" not in r.stderr:
             fails.append("a string port was not rejected by the schema")
