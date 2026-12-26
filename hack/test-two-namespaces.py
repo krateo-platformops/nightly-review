@@ -20,7 +20,7 @@ RBAC = "rbac.authorization.k8s.io"
 MUTATING = "admissionregistration.k8s.io/v1/MutatingAdmissionPolicy"
 
 
-def render(chart, ns):
+def render(chart, ns, *args):
     tmp = tempfile.mkdtemp()
     try:
         c = os.path.join(tmp, "chart")
@@ -30,7 +30,7 @@ def render(chart, ns):
         for ph in ("CHART_VERSION", "APP_VERSION", "SOURCE_REF"):
             s = s.replace(ph, "0.0.0")
         open(p, "w").write(s)
-        r = subprocess.run(["helm", "template", "smoke", c, "-n", ns, "--api-versions", MUTATING, "--set", "dryRun=false"], capture_output=True, text=True)
+        r = subprocess.run(["helm", "template", "smoke", c, "-n", ns, "--api-versions", MUTATING, *args], capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"helm template failed:\n{r.stderr}")
         return [d for d in yaml.safe_load_all(r.stdout) if d]
@@ -44,7 +44,7 @@ def ident(d):
 
 def main(chart, crds):
     fails = []
-    copies = {ns: render(chart, ns) for ns in ("one", "two")}
+    copies = {ns: render(chart, ns, "--set", "dryRun=false") for ns in ("one", "two")}
     shared = {ident(d) for d in copies["one"]} & {ident(d) for d in copies["two"]}
     if shared:
         fails.append(f"both installations render {sorted(map(str, shared))}")
