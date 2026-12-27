@@ -175,7 +175,7 @@ main and reports when a pinned component has neither an entry nor a reasoned lin
 `drift/unmapped-components.yaml`, when an entry's organisation (or its prompt's) differs from the one the
 pins publish that component from, or when the allowlist names a component that is mapped or no longer
 pinned. A change that touches the map or the check fails on it. Any other pull request gets a warning; on main
-and in the daily run it goes into one issue, which lists what to add and closes itself when the two agree again.
+and in the daily run one issue says so, with a link to the run that lists what to add, and closes itself when the two agree again.
 A comparison that could not run is recorded there too, and fails a pull request.
 
 ## What keeps it honest

@@ -11,7 +11,7 @@
 #
 # FINDINGS: the installer pins something the map does not know. The installer moved, not this change, so it is recorded in an
 # issue instead of holding back main. action=open and action=close (the comparison agreed; not on a pull request) are written to
-# GITHUB_OUTPUT with the text for the issue; the workflow's second job writes it, and FAILS when it cannot: a comparison that did
+# GITHUB_OUTPUT; the workflow's second job writes it, and FAILS when it cannot: a comparison that did
 # not run never stays invisible.
 # Touching: a changed line with `repo:` in helm/nightly-review/values.yaml, the drift package, or this check's own files. When
 # the change cannot be read, it counts as touching.
@@ -22,8 +22,7 @@ summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '%s\n' "$1" >> "$GITHUB_
 lines() { grep -E '^[[:space:]]+- ' "$out" | sed 's/^[[:space:]]*/  /' | tr -d '`' | cut -c1-300 | head -20; }
 record() { # ACTION KIND: for the job that writes the issue
   [ -n "${GITHUB_OUTPUT:-}" ] || return 0
-  local end="end_$$_${RANDOM}${RANDOM}"
-  { echo "action=$1"; echo "kind=$2"; echo "lines<<$end"; [ "$2" = findings ] && lines; echo "$end"; } >> "$GITHUB_OUTPUT"
+  { echo "action=$1"; echo "kind=$2"; } >> "$GITHUB_OUTPUT"
 }
 touches() {
   local names map
