@@ -125,6 +125,10 @@ config:
   kagentDbHost: kagent-postgresql.krateo-system.svc
   kagentDbPort: 5432
   kagentDbName: kagent
+  # How that connection is encrypted: disable (no TLS), require (TLS, the server is not checked; with a CA
+  # named in secrets.kagentDbCa it is the same as verify-ca), verify-ca (its certificate comes from the CA) or verify-full (and is
+  # made out for kagentDbHost).
+  kagentDbSslMode: disable
   # WHAT PEOPLE ASKED. The text of USER-AUTHORED messages (never agent replies or tool output) from
   # sessions active in the window, redacted before it reaches the prompt. All-users, like the metadata,
   # so the role in secrets.kagentDb needs SELECT on `event` as well as `session`. Bounded per session
@@ -511,11 +515,20 @@ secrets:
   # code instead. Verify the grant where the role is created (session=t, event=t, task=f) rather than
   # trusting these keys. A role still revoked on `event` keeps the metadata working and makes the run
   # PartiallyCompleted with the permission error, rather than a quiet night. Empty name => the source reports not-configured and the run is PartiallyCompleted, which
-  # is the honest state rather than a silent skip.
+  # is the honest state rather than a silent skip. A Secret that is missing or lacks a key does not stop the job:
+  # the run is PartiallyCompleted and says that the login is not filled yet.
   kagentDb:
     name: ""
     userKey: username
     passwordKey: password
+  # The CA certificate the database is checked against, a key of an existing Secret or ConfigMap (kind) in
+  # this release's namespace. Read only when config.kagentDbSslMode is not disable. Empty name => the
+  # image's own CAs. Only the named key is mounted, never the rest of the object. An
+  # object or key that is not there does not stop the job: the run is PartiallyCompleted and says so.
+  kagentDbCa:
+    kind: Secret
+    name: ""
+    key: ca.crt
 # WHO MAY ACT ON A PROPOSAL FROM THE PORTAL: read Proposals and ReviewRuns, patch a Proposal (to record
 # spec.decision — decisionPolicy below keeps it to that) and write its status. `admins` is the group Krateo's
 # authn gives its admin users; see templates/rbac.yaml for why this is a binding and not an aggregation.

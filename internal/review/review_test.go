@@ -103,6 +103,9 @@ func connect(t *testing.T, api kube.CustomObjects, core kube.ConfigMaps) {
 // row (so it reaches the prompt), the model's raw reply and the text of a model failure.
 var driveCanary string
 
+// driveOlderCRD, when set, is a field of status.evidence.* the cluster's ReviewRun CRD does not declare.
+var driveOlderCRD string
+
 // drive runs Main on every rich path, returning the fake apiserver and what the run sent out.
 func drive(t *testing.T, askFails bool, extra ...map[string]any) *driven {
 	t.Helper()
@@ -112,6 +115,7 @@ func drive(t *testing.T, askFails bool, extra ...map[string]any) *driven {
 			"systemMessage":  "{{include \"prompts/busy\"}}\nBe brief.",
 			"promptTemplate": map[string]any{"dataSources": []any{map[string]any{"alias": "prompts", "kind": "ConfigMap", "name": "busy-prompts"}}}}}}
 	api := fake.NewAPI(stored("p-old", "snowplow/sar-unauthorized", "rr-older"), stored("p-legacy", "", "rr-old"))
+	api.DropsEvidenceField = driveOlderCRD
 	api.Alerts = []any{map[string]any{"metadata": map[string]any{"name": "a"}, "spec": map[string]any{"displayName": "A", "threshold": int64(1)}}}
 	api.Agents = []any{map[string]any{"metadata": map[string]any{"namespace": "krateo-system", "name": "never-used"}}, busy}
 	api.Flexes = []any{map[string]any{"metadata": map[string]any{"name": "page-dashboard", "annotations": map[string]any{"krateo.io/nav-path": "/dashboard"}}},
@@ -481,6 +485,25 @@ func TestTheMainReviewGetsTheAssessmentAndNotTheTranscript(t *testing.T) {
 	}
 	if !strings.Contains(strings.Split(m, "DATA REGION")[0], "use the spelling listed: busy, kagent") {
 		t.Fatal("the configured components must reach the model")
+	}
+}
+
+// The application may be updated before its CRDs. The run says so once and is otherwise the same run.
+func TestAnOlderCRDCostsOnlyTheFieldAndIsSaidOnce(t *testing.T) {
+	const line = "the ReviewRun CRD is older than this service"
+	current := drive(t, false)
+	if strings.Contains(current.logs.String(), line) {
+		t.Fatal("said with a CRD that declares everything")
+	}
+	set(t, &driveOlderCRD, "encrypted")
+	older := drive(t, false)
+	logs := older.logs.String()
+	if strings.Count(logs, line) != 1 || !strings.Contains(logs, "kagent-sessions.encrypted") || !strings.Contains(logs, "agent-analysis.encrypted") {
+		t.Fatal(logs)
+	}
+	a, b := final(current.api), final(older.api)
+	if a["phase"] != b["phase"] || testutil.Canon(py.Plain(a["proposals"])) != testutil.Canon(py.Plain(b["proposals"])) {
+		t.Fatal(a["phase"], b["phase"], b["proposals"])
 	}
 }
 

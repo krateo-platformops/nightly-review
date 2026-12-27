@@ -113,6 +113,12 @@ spec:
                           structural: an undeclared field is pruned on write, and the run would then
                           claim a scope it never recorded — the same silent-pruning bug that hid the
                           truncation fields in 0.1.14.
+                      encrypted:
+                        type: boolean
+                        description: >-
+                          Whether the connection to kagent's Postgres was encrypted (TLS). Written by
+                          kagent-sessions and agent-analysis once they are connected; absent on the other
+                          sources and when there was no connection.
                       error:     { type: string }
                       empty:
                         type: boolean

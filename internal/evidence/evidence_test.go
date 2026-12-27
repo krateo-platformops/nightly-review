@@ -349,6 +349,16 @@ func TestTheWholeSourceIsRedactedAgainOnTheWayOut(t *testing.T) {
 	}
 }
 
+func TestTheSourceRecordsWhetherTheConnectionWasEncrypted(t *testing.T) {
+	useDB(t, &fake.Conn{Answer: func(q string, _ map[string]any) ([][]any, error) { return nil, nil }})
+	for mode, want := range map[string]bool{"disable": false, "require": true, "verify-full": true} {
+		set(t, &E.KagentDBSSLMode, mode)
+		if _, stats := E.KagentSessions(ctx, agentsAPI("a"), window, 200); stats["encrypted"] != want {
+			t.Errorf("mode %s: %v", mode, stats)
+		}
+	}
+}
+
 // --- degradation ---------------------------------------------------------------------------------
 
 func TestARoleStillRevokedOnEventDegradesTheSourceAndKeepsTheMetadata(t *testing.T) {

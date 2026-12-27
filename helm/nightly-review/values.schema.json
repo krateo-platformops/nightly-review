@@ -107,6 +107,11 @@
         "kagentDbName": {
           "type": "string"
         },
+        "kagentDbSslMode": {
+          "type": "string",
+          "enum": ["disable", "require", "verify-ca", "verify-full"],
+          "description": "How the connection to kagent's Postgres is encrypted and what is checked: disable (no TLS; the chart's default), require (TLS; the server is not checked, but with a CA named in secrets.kagentDbCa it is the same as verify-ca), verify-ca (the server's certificate comes from the CA) or verify-full (and is made out for config.kagentDbHost)."
+        },
         "targetCheckApiUrl": {
           "type": "string",
           "default": "https://api.github.com",
@@ -464,6 +469,23 @@
               "type": "string"
             },
             "passwordKey": {
+              "type": "string"
+            }
+          }
+        },
+        "kagentDbCa": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The CA certificate kagent's Postgres is checked against: a key of an existing Secret or ConfigMap in the release's namespace; only that key is mounted. Used when config.kagentDbSslMode is not disable. An empty name means the image's own CA certificates.",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["Secret", "ConfigMap"]
+            },
+            "name": {
+              "type": "string"
+            },
+            "key": {
               "type": "string"
             }
           }
