@@ -199,6 +199,9 @@ spec:
                   value: {{ join "," .excludeAgents | quote }}
                 {{- end }}
                 {{- $dbCa := .Values.secrets.kagentDbCa | default dict }}
+                {{- if and $dbCa.name (eq (.Values.config.kagentDbSslMode | default "disable") "disable") }}
+                {{- fail "secrets.kagentDbCa names a CA certificate but config.kagentDbSslMode is \"disable\", so the CA would not be used and the connection would not be encrypted: set config.kagentDbSslMode to verify-full (or verify-ca or require), or leave secrets.kagentDbCa.name empty" }}
+                {{- end }}
                 {{- with .Values.secrets.kagentDb.name }}
                 - name: KAGENT_DB_USER
                   valueFrom:

@@ -7,6 +7,7 @@ usage: hack/test-kagent-db.py <chart dir>
   - a Secret named: both keys are optional references, and its name is passed on, so that a run can say the
     login is not filled yet;
   - the CA: mounted from the named key, optional, and only then a path in the environment;
+  - a CA named while the TLS mode is "disable", set or left out, is refused with a message naming both values;
   - the schema refuses an unknown TLS mode, and carries no default for the new values.
 """
 import json
@@ -62,12 +63,20 @@ def main(chart):
         check(env["KAGENT_DB_SSL_MODE"]["value"] == "verify-full", "TLS mode verify-full")
         vol = [v for v in spec["volumes"] if v["name"] == "kagent-db-ca"]
         check(len(vol) == 1 and vol[0]["secret"] == {"secretName": "db-ca", "optional": True, "items": [{"key": "root.pem", "path": "ca.crt"}]}, "the CA is mounted from its key")
-        _, cm = pod({"secrets": {"kagentDbCa": {"kind": "ConfigMap", "name": "db-ca"}}})
+        _, cm = pod({"config": {"kagentDbSslMode": "verify-full"}, "secrets": {"kagentDbCa": {"kind": "ConfigMap", "name": "db-ca"}}})
         vol = [v for v in cm["volumes"] if v["name"] == "kagent-db-ca"]
         check(vol == [{"name": "kagent-db-ca", "configMap": {"name": "db-ca", "optional": True, "items": [{"key": "ca.crt", "path": "ca.crt"}]}}], "the CA from a ConfigMap")
-        check(render({"secrets": {"kagentDbCa": {"kind": "Pod", "name": "x"}}}).returncode != 0, "the schema refuses another kind")
+        check(render({"config": {"kagentDbSslMode": "verify-full"}, "secrets": {"kagentDbCa": {"kind": "Pod", "name": "x"}}}).returncode != 0, "the schema refuses another kind")
         mount = [m for m in spec["containers"][0]["volumeMounts"] if m["name"] == "kagent-db-ca"]
         check(len(mount) == 1 and env["KAGENT_DB_SSL_ROOT_CERT"]["value"] == mount[0]["mountPath"] + "/ca.crt", "the path is the mounted file")
+
+        for what, config in (("left out", {}), ("disable", {"kagentDbSslMode": "disable"})):
+            r = render({"config": config, "secrets": {"kagentDbCa": {"name": "db-ca"}}})
+            check(r.returncode != 0 and "secrets.kagentDbCa names a CA certificate but config.kagentDbSslMode" in r.stderr, f"a CA with the TLS mode {what} is refused, and the message says why")
+        for mode in ("require", "verify-ca"):
+            check(render({"config": {"kagentDbSslMode": mode}, "secrets": {"kagentDbCa": {"name": "db-ca"}}}).returncode == 0, f"a CA with the TLS mode {mode} renders")
+        one, _ = pod({"config": {"kagentDbSslMode": "verify-full"}, "secrets": {"kagentDb": {"name": "db"}, "kagentDbCa": {"name": "db"}}})
+        check(one["KAGENT_DB_USER"]["valueFrom"]["secretKeyRef"]["name"] == "db" and "KAGENT_DB_SSL_ROOT_CERT" in one, "login and CA from one Secret")
 
         check(render({"config": {"kagentDbSslMode": "prefer"}}).returncode != 0, "the schema refuses an unknown TLS mode")
         props = json.load(open(os.path.join(chart, "values.schema.json")))["properties"]
