@@ -34,7 +34,7 @@ row "pull request that touches neither, findings: a warning" "0" pull_request 1 
 grep -qF "::warning title=drift::" "$fx/said" && ok "the warning is printed" || bad "no warning"
 row "pull request that touches neither, could not run: red" "1" pull_request 1 "$base" not-run
 row "push that touches neither, findings: issue" "0 open findings" push 1 "$base" findings
-grep -qF -- "- groups-page" "$fx/out" && ok "the finding is handed on" || bad "the finding is not handed on"
+grep -q "groups-page" "$fx/out" && bad "the finding is handed on to the issue" || ok "the finding stays in the run"
 row "push that touches neither, could not run: issue" "0 open not-run" push 1 "$base" not-run
 for ev in schedule workflow_dispatch; do
   row "$ev, findings: issue" "0 open findings" $ev 1 "" findings
@@ -85,16 +85,16 @@ else:
 json.dump(db, open(os.environ["STATE"], "w"))
 PY
 chmod +x "$fx/bin/gh"; export STATE="$fx/state.json"
-say() { env PATH="$fx/bin:$PATH" REPO=o/r RUN_URL=https://example.invalid/1 ACTION="$1" KIND="$2" FINDINGS="${3:-}" REFUSE="${4:-}" bash "${5:-$issue}" > "$fx/said" 2>&1; }
+say() { env PATH="$fx/bin:$PATH" REPO=o/r RUN_URL=https://example.invalid/1 ACTION="$1" KIND="$2" FINDINGS="${3:-}" LINES="${3:-}" REFUSE="${4:-}" bash "${5:-$issue}" > "$fx/said" 2>&1; }
 db() { jq -r "$1" "$STATE"; }
 want() { [ "$2" = "$3" ] && ok "$1" || { bad "$1: wanted '$3', got '$2'"; cat "$fx/said"; }; }
 OPEN='[.[] | select(.state == "open" and .user.login == "github-actions[bot]" and (.title | startswith("Destinations")))] | length'
 echo '[{"number":1,"state":"open","title":"Destinations and the installer'"'"'s pins differ","body":"by a person","user":{"login":"someone"}},{"number":2,"state":"open","title":"Something else","body":"x","user":{"login":"github-actions[bot]"}}]' > "$STATE"
 say close agrees; want "nothing to close: green" "$?" 0
-say open findings "  - one"; want "the first finding: green" "$?" 0; want "one issue is opened" "$(db "$OPEN")" 1
-want "with the finding" "$(db '.[2].body | contains("- one")')" true
+say open findings "  - one-component"; want "the first finding: green" "$?" 0; want "one issue is opened" "$(db "$OPEN")" 1
+want "it names the step and the run" "$(db '.[2].body | contains("Destinations agree with the installer") and contains("https://example.invalid/1") and contains("found a difference")')" true
+want "and carries nothing the comparison found" "$(db '.[2].body | contains("one-component")')" false
 say open findings "  - two"; want "the next day: still one issue" "$(db "$OPEN")" 1
-want "with the new finding only" "$(db '.[2].body | (contains("- two") and (contains("- one") | not))')" true
 say open not-run; want "could not run: the same issue says so" "$(db '(length | tostring) + " " + (.[2].body | contains("could not run") | tostring)')" "3 true"
 want "no mention in the text" "$(db '[.[2].body | contains("@")] | any')" false
 jq '. + [.[2] + {number: 4}]' "$STATE" > "$fx/two" && mv "$fx/two" "$STATE"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps ONE issue about the drift comparison: opened or updated while the map and the installer's pins differ or the comparison
 # cannot run, closed when they agree again.
-#   ACTION=open|close KIND=findings|not-run|agrees FINDINGS=... RUN_URL=... REPO=owner/name drift-issue.sh
+#   ACTION=open|close KIND=findings|not-run|agrees RUN_URL=... REPO=owner/name drift-issue.sh
 # Any answer of the API that is not a success makes this fail, and with it the run: what it could not record must be seen there.
 # The issue is found by its title AND its author, so an issue somebody else opens under this title is left alone.
 set -euo pipefail
@@ -18,21 +18,12 @@ case "$ACTION" in
     for n in $numbers; do close "$n"; done
     [ -n "$numbers" ] || echo "drift: no open issue";;
   open)
-    if [ "$KIND" = findings ]; then
-      body="The installer pins components for which \`config.destinations.components\` has no fitting destination, and \`drift/unmapped-components.yaml\` no reviewed reason:
-
-\`\`\`
-${FINDINGS:-}
-\`\`\`
-
-Add the destination or the reason."
-    else
-      body="The comparison of \`config.destinations.components\` with the installer's pins could not run, so it is not known whether they agree. The run says why."
-    fi
-    body="$body
+    if [ "$KIND" = findings ]; then what="found a difference"; else what="could not run"; fi
+    # Fixed words and the link only: what the comparison printed stays in the run.
+    body="The \`drift\` workflow failed in the step \"Destinations agree with the installer's pins\": the comparison $what.
 
 Last run: $RUN_URL
-This issue is updated by the \`drift\` workflow and closed by it when the comparison agrees."
+This issue is updated by the workflow and closed by it when the comparison agrees."
     first=$(head -n1 <<<"$numbers")
     if [ -z "$first" ]; then
       n=$(gh api -X POST "repos/$REPO/issues" -f title="$TITLE" -f body="$body" | jq -er .number); echo "drift: issue $n opened"

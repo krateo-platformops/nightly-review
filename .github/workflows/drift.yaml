@@ -34,7 +34,6 @@ jobs:
     outputs:
       action: ${{ steps.gate.outputs.action }}
       kind: ${{ steps.gate.outputs.kind }}
-      lines: ${{ steps.gate.outputs.lines }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -85,5 +84,4 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           ACTION: ${{ needs.destinations-vs-installer-pins.outputs.action }}
           KIND: ${{ needs.destinations-vs-installer-pins.outputs.kind }}
-          FINDINGS: ${{ needs.destinations-vs-installer-pins.outputs.lines }}
         run: bash hack/drift-issue.sh
