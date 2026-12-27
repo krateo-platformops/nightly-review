@@ -522,7 +522,7 @@ secrets:
     userKey: username
     passwordKey: password
   # The CA certificate the database is checked against, a key of an existing Secret or ConfigMap (kind) in
-  # this release's namespace. Read only when config.kagentDbSslMode is not disable. Empty name => the
+  # this release's namespace. A name here with config.kagentDbSslMode disable is refused at render. Empty name => the
   # image's own CAs. Only the named key is mounted, never the rest of the object. An
   # object or key that is not there does not stop the job: the run is PartiallyCompleted and says so.
   kagentDbCa:
