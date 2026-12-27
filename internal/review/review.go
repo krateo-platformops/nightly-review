@@ -128,7 +128,8 @@ func (r *run) patch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if dropped := droppedEvidence(body, got); len(dropped) > 0 {
+	// Said with the run's last write, when every source has answered: one line that names every field.
+	if dropped := droppedEvidence(body, got); len(dropped) > 0 && py.GetPath(body, "status", "phase") != "Running" {
 		r.droppedSaid.Do(func() {
 			logLine(ctx, "[run] the ReviewRun CRD is older than this service and drops fields of status.evidence: "+
 				strings.Join(dropped, ", ")+"; update nightly-review-crds. Nothing else is affected")
