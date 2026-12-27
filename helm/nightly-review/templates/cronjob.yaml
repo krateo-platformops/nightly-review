@@ -198,13 +198,24 @@ spec:
                 - name: AGENT_ANALYSIS_EXCLUDE_AGENTS
                   value: {{ join "," .excludeAgents | quote }}
                 {{- end }}
+                {{- $dbCa := .Values.secrets.kagentDbCa | default dict }}
                 {{- with .Values.secrets.kagentDb.name }}
                 - name: KAGENT_DB_USER
                   valueFrom:
-                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.kagentDb.userKey }} }
+                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.kagentDb.userKey }}, optional: true }
                 - name: KAGENT_DB_PASSWORD
                   valueFrom:
-                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.kagentDb.passwordKey }} }
+                    secretKeyRef: { name: {{ . }}, key: {{ $.Values.secrets.kagentDb.passwordKey }}, optional: true }
+                {{- /* Optional, so that a Secret that is not there or not filled yet does not keep the pod
+                       from starting; with the name the run can say which login it is waiting for. */}}
+                - name: KAGENT_DB_LOGIN_SECRET
+                  value: {{ . | quote }}
+                {{- end }}
+                - name: KAGENT_DB_SSL_MODE
+                  value: {{ .Values.config.kagentDbSslMode | default "disable" | quote }}
+                {{- if $dbCa.name }}
+                - name: KAGENT_DB_SSL_ROOT_CERT
+                  value: /var/run/secrets/krateo/kagent-db-ca/ca.crt
                 {{- end }}
                 {{- /* OpenTelemetry tracing (values.otel). Nothing renders while it is off, so the pod is the
                        pre-OTel pod. dig-free on purpose: `otel: null` or a missing key means off, not a
@@ -235,6 +246,11 @@ spec:
                   mountPath: /var/run/secrets/krateo/authn
                   readOnly: true
                 {{- end }}
+                {{- if $dbCa.name }}
+                - name: kagent-db-ca
+                  mountPath: /var/run/secrets/krateo/kagent-db-ca
+                  readOnly: true
+                {{- end }}
               resources: {{- toYaml .Values.resources | nindent 16 }}
               securityContext:
                 allowPrivilegeEscalation: false
@@ -252,4 +268,18 @@ spec:
                       path: token
                       audience: authn
                       expirationSeconds: 3600
+            {{- end }}
+            {{- if $dbCa.name }}
+            # Optional like the login: without the file the database read fails and says so, the run goes on.
+            - name: kagent-db-ca
+              {{- if eq ($dbCa.kind | default "Secret") "ConfigMap" }}
+              configMap:
+                name: {{ $dbCa.name }}
+              {{- else }}
+              secret:
+                secretName: {{ $dbCa.name }}
+              {{- end }}
+                optional: true
+                items:
+                  - { key: {{ $dbCa.key | default "ca.crt" }}, path: ca.crt }
             {{- end }}

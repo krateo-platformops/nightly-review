@@ -65,6 +65,26 @@ jobs:
           python3 hack/test-reviewer-path.py helm/nightly-review
           python3 hack/test-two-namespaces.py helm/nightly-review helm/nightly-review-crds
 
+  kagent-db-login:
+    # secrets.kagentDb and the TLS values: both keys optional, the CA mounted only when named
+    # (hack/test-kagent-db.py).
+    name: The database login and its TLS values render as specified
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: v3.19.0
+
+      - name: Login keys, TLS mode and CA render as specified
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyyaml
+          python3 hack/test-kagent-db.py helm/nightly-review
+
   otel-env:
     # values.otel: off by default and rendering no OTEL variable; on, every variable the tracing package
     # and the SDK read, with HOST_IP declared before the endpoint that expands it

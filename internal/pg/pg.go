@@ -54,18 +54,15 @@ type Params struct {
 	User, Password, Host, Database string
 	Port                           int
 	Timeout                        time.Duration
+	// SSLMode is libpq's name for how the connection is encrypted and what of the server is checked;
+	// empty means "disable". SSLRootCert is the path of the CA file the server is checked against; empty
+	// means the image's own CA certificates.
+	SSLMode, SSLRootCert string
 }
 
 // Connect opens a connection. A variable so a test can stand in for the database.
 var Connect = func(ctx context.Context, p Params) (Conn, error) {
-	u := &url.URL{Scheme: "postgres", User: url.UserPassword(p.User, p.Password),
-		Host: p.Host + ":" + strconv.Itoa(p.Port), Path: "/" + p.Database}
-	q := url.Values{}
-	// pg8000's default is no TLS (ssl_context=None); lib/pq's would be to require it.
-	q.Set("sslmode", "disable")
-	q.Set("connect_timeout", strconv.Itoa(int(p.Timeout.Seconds())))
-	u.RawQuery = q.Encode()
-	db, err := sql.Open("postgres", u.String())
+	db, err := sql.Open("postgres", dsn(p))
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +74,28 @@ var Connect = func(ctx context.Context, p Params) (Conn, error) {
 		return nil, err
 	}
 	return &conn{db: db, timeout: p.Timeout}, nil
+}
+
+// Encrypted says whether a connection made with these parameters is encrypted: in every mode but "disable"
+// the driver refuses to go on with a server that offers no TLS.
+func (p Params) Encrypted() bool { return p.SSLMode != "" && p.SSLMode != "disable" }
+
+func dsn(p Params) string {
+	u := &url.URL{Scheme: "postgres", User: url.UserPassword(p.User, p.Password),
+		Host: p.Host + ":" + strconv.Itoa(p.Port), Path: "/" + p.Database}
+	q := url.Values{}
+	// Always named: lib/pq's own default would be to require TLS.
+	mode := p.SSLMode
+	if mode == "" {
+		mode = "disable"
+	}
+	q.Set("sslmode", mode)
+	if p.SSLRootCert != "" && mode != "disable" {
+		q.Set("sslrootcert", p.SSLRootCert)
+	}
+	q.Set("connect_timeout", strconv.Itoa(int(p.Timeout.Seconds())))
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 type conn struct {

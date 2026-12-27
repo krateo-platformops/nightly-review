@@ -62,5 +62,9 @@ jobs:
             echo "::error::only $count tests passed, floor is 355 - a suite that collects little or nothing passes vacuously"
             exit 1
           fi
+      # A real Postgres that refuses every connection without TLS. The test skips without its environment,
+      # so the script checks that it ran.
+      - name: Database that accepts only TLS
+        run: hack/test-db-tls.sh
       - name: public text
         run: hack/check-public-text.sh

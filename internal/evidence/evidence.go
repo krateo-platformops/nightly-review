@@ -49,6 +49,12 @@ var (
 	KagentDBName     = env.Str("KAGENT_DB_NAME", "kagent")
 	KagentDBUser     = env.Str("KAGENT_DB_USER", "")
 	KagentDBPassword = env.Str("KAGENT_DB_PASSWORD", "")
+	// The Secret the two above come from. Both keys are optional for the kubelet, so a Secret that does not
+	// exist yet, or is still empty, reaches the service as an empty value: the name tells that apart from
+	// a login nobody configured.
+	KagentDBSecret      = env.Str("KAGENT_DB_LOGIN_SECRET", "")
+	KagentDBSSLMode     = env.Str("KAGENT_DB_SSL_MODE", "disable")
+	KagentDBSSLRootCert = env.Str("KAGENT_DB_SSL_ROOT_CERT", "")
 	MaxRows          = env.Int("EVIDENCE_MAX_ROWS", "200")
 	MaxChars         = env.Int("EVIDENCE_MAX_CHARS", "60000")
 
@@ -696,6 +702,36 @@ func NewSessionsBody(head, questions []string, stats Stats) *SessionsBody {
 	return sessionsBody(head, questions, stats)
 }
 
+// KagentDBLoginProblem says what is missing for the connection to kagent's Postgres (the login, or the CA
+// file that is configured), or "" when nothing is.
+func KagentDBLoginProblem() string {
+	if KagentDBUser != "" && KagentDBPassword != "" {
+		if KagentDBSSLRootCert != "" && KagentDBSSLMode != "disable" {
+			if _, err := os.Stat(KagentDBSSLRootCert); err != nil {
+				return "the CA certificate for kagent's DB is not there: secrets.kagentDbCa names an object or a key that does not exist"
+			}
+		}
+		return ""
+	}
+	if KagentDBSecret == "" {
+		return "kagent DB credentials not configured (KAGENT_DB_USER/PASSWORD)"
+	}
+	var missing []string
+	if KagentDBUser == "" {
+		missing = append(missing, "user name")
+	}
+	if KagentDBPassword == "" {
+		missing = append(missing, "password")
+	}
+	return "kagent DB login not filled yet: Secret " + KagentDBSecret + " has no " + strings.Join(missing, " and no ")
+}
+
+// KagentDBParams is how both readers of kagent's Postgres connect.
+func KagentDBParams(timeout time.Duration) pg.Params {
+	return pg.Params{User: KagentDBUser, Password: KagentDBPassword, Host: KagentDBHost, Port: KagentDBPort,
+		Database: KagentDBName, Timeout: timeout, SSLMode: KagentDBSSLMode, SSLRootCert: KagentDBSSLRootCert}
+}
+
 // KagentSessions reports which agents are being USED, and — the part that matters — which are not.
 //
 // THE FIRST VERSION OF THIS WAS SHAPED WRONG AND THE MODEL CORRECTLY IGNORED IT. It grouped sessions
@@ -710,14 +746,14 @@ func NewSessionsBody(head, questions []string, stats Stats) *SessionsBody {
 // AND WHAT PEOPLE ASKED, on the same connection and after the census: see QuestionsSQL. That half fails
 // on its own, so a role still revoked on `event` costs the questions and not the census.
 func KagentSessions(ctx context.Context, api kube.CustomObjects, window prompt.Window, limit int) (*SessionsBody, Stats) {
-	if !(KagentDBUser != "" && KagentDBPassword != "") {
-		return nil, Stats{"ok": false, "error": "kagent DB credentials not configured (KAGENT_DB_USER/PASSWORD)"}
+	if problem := KagentDBLoginProblem(); problem != "" {
+		return nil, Stats{"ok": false, "error": problem}
 	}
 	var questions []string
 	questionsErr := ""
 	qstats := Stats{}
-	conn, err := pg.Connect(ctx, pg.Params{User: KagentDBUser, Password: KagentDBPassword, Host: KagentDBHost,
-		Port: KagentDBPort, Database: KagentDBName, Timeout: 30 * time.Second})
+	params := KagentDBParams(30 * time.Second)
+	conn, err := pg.Connect(ctx, params)
 	if err != nil {
 		return nil, Stats{"ok": false, "error": py.Trunc(proposals.RedactString("session query: "+err.Error()), 300)}
 	}
@@ -868,7 +904,8 @@ func KagentSessions(ctx context.Context, api kube.CustomObjects, window prompt.W
 		"agentsDeployed": agentsDeployed, "agentsNeverUsed": int64(len(never)),
 		"agentsIdle7d": int64(len(stale)), "agentsActiveInWindow": int64(len(active)),
 		"scope": "all-users: session metadata, and the text of USER-AUTHORED messages inside the window, redacted " +
-			"(SELECT on session and event; never task, never user ids)"}
+			"(SELECT on session and event; never task, never user ids)",
+		"encrypted": params.Encrypted()}
 	var notes []string
 	if n, ok := qstats["note"]; ok {
 		if py.Truthy(n) {

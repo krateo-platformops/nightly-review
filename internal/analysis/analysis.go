@@ -1090,8 +1090,8 @@ func Analyse(ctx context.Context, api kube.CustomObjects, core kube.ConfigMaps, 
 		stats["note"] = "agent analysis disabled (maxAgents: 0)"
 		return []Assessment{}, stats, []map[string]any{}
 	}
-	if !(evidence.KagentDBUser != "" && evidence.KagentDBPassword != "") {
-		return []Assessment{}, map[string]any{"ok": false, "error": "kagent DB credentials not configured (KAGENT_DB_USER/PASSWORD)",
+	if problem := evidence.KagentDBLoginProblem(); problem != "" {
+		return []Assessment{}, map[string]any{"ok": false, "error": problem,
 			"scope": Scope}, []map[string]any{}
 	}
 
@@ -1127,11 +1127,12 @@ func Analyse(ctx context.Context, api kube.CustomObjects, core kube.ConfigMaps, 
 		return []Assessment{}, map[string]any{"ok": false, "error": py.Trunc(proposals.RedactString("conversations: "+err.Error()), 300),
 			"scope": Scope}, []map[string]any{}
 	}
-	conn, err := pg.Connect(ctx, pg.Params{User: evidence.KagentDBUser, Password: evidence.KagentDBPassword,
-		Host: evidence.KagentDBHost, Port: evidence.KagentDBPort, Database: evidence.KagentDBName, Timeout: 60 * time.Second})
+	params := evidence.KagentDBParams(60 * time.Second)
+	conn, err := pg.Connect(ctx, params)
 	if err != nil {
 		return failed(err)
 	}
+	stats["encrypted"] = params.Encrypted()
 	conn = pg.Traced(conn)
 	census, err := conn.Run(ctx, CensusSQL, map[string]any{"frm": window.From, "to": window.To})
 	if err != nil {
