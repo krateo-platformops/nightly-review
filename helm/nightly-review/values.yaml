@@ -80,12 +80,18 @@ clickhouseQueries:
     ORDER BY n DESC
     LIMIT 25
 
+# THE NAMESPACE THE ASSISTANTS RUN IN. Empty: this release's namespace. The reviewer Agent is created there and the
+# prompts' ConfigMaps are read there; everything else of this chart (CronJob, logins, ReviewRuns, Proposals) stays in
+# the release's namespace. The namespace must exist, with the ModelConfig in it. config.kagentDbHost does not follow
+# this value: set it as well when the assistants' database is there.
+agentNamespace: ""
+
 # WHO DOES THE REVIEWING. A dedicated agent holding NO TOOLS — see templates/agent.yaml for why that
 # is the point rather than an economy. Set `create: false` to bring your own via config.reviewerA2aUrl.
 reviewer:
   create: true
   name: nightly-review-agent
-  modelConfig: gemini-flash    # must name a kagent ModelConfig in this namespace
+  modelConfig: gemini-flash    # must name a kagent ModelConfig in the assistants' namespace (agentNamespace)
   # Annotations for the ServiceAccount kagent creates for the reviewer Agent (named after it:
   # nightly-review-agent). NOT this chart's own ServiceAccount (templates/rbac.yaml), which the CronJob
   # runs as. kagent owns the Agent's ServiceAccount, so the map travels on the Agent spec
@@ -100,7 +106,7 @@ reviewer:
   # agent's Service. agentgateway-policies' NetworkPolicy admits an agent pod's port only from the kagent
   # controller and the gateway pods, so a direct dial works only on a cluster that does not enforce
   # NetworkPolicy. The CronJob posts to http://<service>.<namespace>.svc:<port>/ with
-  # `x-kagent-host: <reviewer.name>.<release namespace>`, the routing key of the gateway's sub-agent
+  # `x-kagent-host: <reviewer.name>.<agentNamespace>`, the routing key of the gateway's sub-agent
   # HTTPRoutes, and with the Krateo JWT from config.authnUrl, which the gateway's authorization requires.
   # The route exists only once the reviewer is registered as a sub-agent (the installer does this for
   # nightly-review). Without config.authnUrl the run fails, saying so, rather than calling the gateway
@@ -119,6 +125,7 @@ config:
   autopilotA2aUrl: ""          # DEPRECATED alias for reviewerA2aUrl, honoured so existing values files
                                # keep working. Asking an ORCHESTRATOR to review is what this release
                                # stops doing; see templates/agent.yaml.
+  # Not used: the sessions are read from the database below. The key stays so that existing values files keep working.
   kagentApiUrl: http://kagent-controller.krateo-system.svc:8083
   # Reached in-cluster; never through the gateway, because this is a database connection and not an
   # API call that per-user RBAC could be applied to.
@@ -162,8 +169,8 @@ config:
     # Benchmark agents belong here: their traffic is a harness's, and product prompts must not be
     # tuned from it.
     excludeAgents: ["*-bench"]
-    # ConfigMaps the prompt includes may be read from, by name, in this release's namespace. Empty
-    # grants `get` on ConfigMaps in the namespace (never `list`, never another namespace, never
+    # ConfigMaps the prompt includes may be read from, by name, in the assistants' namespace (agentNamespace). Empty
+    # grants `get` on ConfigMaps in that namespace (never `list`, never another namespace, never
     # Secrets); naming them narrows the grant to exactly those.
     promptConfigMaps: []
   clickhouseUrl: ""
