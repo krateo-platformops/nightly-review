@@ -55,21 +55,38 @@ var HTTPClient = &http.Client{Timeout: 30 * time.Second}
 
 var ociOrgRE = pyre.MustCompile(`^oci://[^/]+/([^/]+)(?:/|$)`, 0)
 
+// RetryPauses are the waits between the attempts to fetch a file; a variable so a test does not wait.
+var RetryPauses = []time.Duration{5 * time.Second, 15 * time.Second, 40 * time.Second}
+
 // Fetch returns the text at url, or an error that says what was being fetched and why. NEVER A SKIP: a
-// check that passes whenever GitHub is unreachable is a check that passes.
+// check that passes whenever GitHub is unreachable is a check that passes. A failed connection, a 429 and
+// a 5xx are tried again after each of RetryPauses; any other answer is final.
 func Fetch(url string) (string, error) {
+	for try := 0; ; try++ {
+		text, again, err := fetchOnce(url)
+		if err == nil || !again || try >= len(RetryPauses) {
+			return text, err
+		}
+		time.Sleep(RetryPauses[try])
+	}
+}
+
+// fetchOnce is one attempt; again says whether another one may help.
+func fetchOnce(url string) (text string, again bool, err error) {
+	const why = "The drift check needs the installer's pins to compare against and does not pass without them."
 	resp, err := HTTPClient.Get(url)
 	if err != nil {
-		return "", fmt.Errorf("cannot fetch %s: %s: %v. The drift check needs the installer's pins to compare against and "+
-			"does not pass without them.", url, py.TypeName(err), err)
+		return "", true, fmt.Errorf("cannot fetch %s: %s: %v. %s", url, py.TypeName(err), err, why)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("cannot fetch %s: HTTP %d. The drift check needs the installer's pins to compare against and "+
-			"does not pass without them.", url, resp.StatusCode)
+		return "", resp.StatusCode == 429 || resp.StatusCode >= 500, fmt.Errorf("cannot fetch %s: HTTP %d. %s", url, resp.StatusCode, why)
 	}
 	b, err := io.ReadAll(resp.Body)
-	return string(b), err
+	if err != nil {
+		return "", true, fmt.Errorf("cannot read %s: %v. %s", url, err, why)
+	}
+	return string(b), false, nil
 }
 
 // OCIOrg is oci://ghcr.io/krateo-agentiko/charts -> krateo-agentiko; "" when it is not that shape.

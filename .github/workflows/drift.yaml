@@ -4,8 +4,9 @@
 #
 # DAILY AS WELL AS ON EVERY CHANGE. What drifts is the installer: a new pin there opens no pull request
 # here, so a check that ran only on this repo's changes would find it on the next unrelated PR, if ever.
-# A failed fetch FAILS the job (drift.Fetch returns an error) — a check that passes when GitHub is
-# unreachable is a check that passes.
+# Its findings, and a daily comparison that could not run, are kept in ONE issue, which closes itself when the
+# comparison agrees again. When that issue cannot be written the run fails: nothing stays unseen.
+# hack/drift-gate.sh has the table of what is red, a warning or an issue.
 name: drift
 
 on:
@@ -30,6 +31,10 @@ jobs:
   # The name of this job stays: a ruleset or a person may name it.
   destinations-vs-installer-pins:
     runs-on: ubuntu-latest
+    outputs:
+      action: ${{ steps.gate.outputs.action }}
+      kind: ${{ steps.gate.outputs.kind }}
+      lines: ${{ steps.gate.outputs.lines }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,24 +42,48 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      # The decision of the step after the next one, tested on its own on every run (what a pull request touches, every event).
-      - name: The drift gate decides as written
+      # The decision of the step after the next one and the script of the second job, tested on their own on every run.
+      - name: The drift gate and the issue behave as written
         run: bash hack/test-drift-gate.sh
       # The offline tests and the repository's own record of what is left unmapped on purpose: hard everywhere.
       - name: Offline tests and the unmapped record
         run: |
           go test -count=1 ./drift/
           go test -tags drift -count=1 -v -run TestEveryNotPinnedExceptionHasAReasonAndNoDestination ./drift/
-      # The live comparison reads the installer's pins, which move without a change here. On a pull request, findings that the
-      # pull request did not cause are a warning and a line in the job summary; a pull request that touches the map or this check,
-      # a push to main, the daily run and a manual run fail on them. A failed fetch always fails. See hack/drift-gate.sh.
+      # The live comparison reads the installer's pins, which move without a change here. A change that touches the
+      # map or this check fails on what it finds; everything else is a warning or goes into the issue. See hack/drift-gate.sh.
       - name: Destinations agree with the installer's pins
+        id: gate
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set +e
           go test -tags drift -count=1 -v -run TestEveryPinnedComponentHasADestinationOrAReviewedReasonAndTheRightOrg ./drift/ 2>&1 | tee "$RUNNER_TEMP/drift.out"
           rc=${PIPESTATUS[0]}
           set -e
           bash hack/drift-gate.sh "$EVENT" "$rc" "$BASE" "$RUNNER_TEMP/drift.out"
+
+  # The only job that may write issues; it never runs for a pull request. It fails when the issue cannot be written, and when
+  # the job above handed nothing on.
+  record:
+    needs: destinations-vs-installer-pins
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: drift-issue
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ACTION: ${{ needs.destinations-vs-installer-pins.outputs.action }}
+          KIND: ${{ needs.destinations-vs-installer-pins.outputs.kind }}
+          FINDINGS: ${{ needs.destinations-vs-installer-pins.outputs.lines }}
+        run: bash hack/drift-issue.sh
