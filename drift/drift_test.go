@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/krateo-platformops/nightly-review/internal/fake"
 	"github.com/krateo-platformops/nightly-review/internal/py"
@@ -112,7 +113,44 @@ func TestAnUnparseableDefaultRegistryIsAProblem(t *testing.T) {
 	}
 }
 
+// noPauses makes the retries immediate for one test.
+func noPauses(t *testing.T) {
+	saved := RetryPauses
+	RetryPauses = []time.Duration{0, 0, 0}
+	t.Cleanup(func() { RetryPauses = saved })
+}
+
+func TestAShortFaultIsTriedAgainAndAFinalAnswerIsNot(t *testing.T) {
+	noPauses(t)
+	saved := HTTPClient
+	defer func() { HTTPClient = saved }()
+	for _, c := range []struct {
+		first, failures, calls int
+		ok                     bool
+	}{
+		{503, 1, 2, true}, {429, 3, 4, true}, {0, 2, 3, true}, // 0: the connection fails
+		{503, 4, 4, false}, {404, 1, 1, false},
+	} {
+		calls := 0
+		HTTPClient = fake.Client(func(r *http.Request) (*http.Response, error) {
+			calls++
+			switch {
+			case calls > c.failures:
+				return fake.Response(r, 200, "text"), nil
+			case c.first == 0:
+				return nil, errors.New("connection reset")
+			}
+			return fake.Response(r, c.first, ""), nil
+		})
+		text, err := Fetch("https://example.invalid/pins")
+		if calls != c.calls || (err == nil) != c.ok || (c.ok && text != "text") {
+			t.Errorf("%+v: %d calls, text %q, error %v", c, calls, text, err)
+		}
+	}
+}
+
 func TestAFailedFetchFailsItNeverSkips(t *testing.T) {
+	noPauses(t)
 	for _, rt := range []fake.RoundTrip{
 		func(*http.Request) (*http.Response, error) { return nil, errors.New("dns") },
 		func(r *http.Request) (*http.Response, error) { return fake.Response(r, 404, ""), nil },

@@ -171,10 +171,12 @@ where each entry was verified, and what was left out because no repository could
 `RepoFound` and publish to the wrong place, quieter than a 404. The `drift` workflow
 (`.github/workflows/drift.yaml`: every pull request, every push to main, and daily, because what drifts
 is the installer) reads `chart/files/component-pins.yaml` and `ociRepo` from krateo-platformops/installer
-main and fails when a pinned component has neither an entry nor a reasoned line in
+main and reports when a pinned component has neither an entry nor a reasoned line in
 `drift/unmapped-components.yaml`, when an entry's organisation (or its prompt's) differs from the one the
 pins publish that component from, or when the allowlist names a component that is mapped or no longer
-pinned. A failed fetch fails the job. The failure lists what to add.
+pinned. A change that touches the map or the check fails on it. Any other pull request gets a warning; on main
+and in the daily run it goes into one issue, which lists what to add and closes itself when the two agree again.
+A comparison that could not run is recorded there too, and fails a pull request.
 
 ## What keeps it honest
 
