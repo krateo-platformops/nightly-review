@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -95,6 +96,8 @@ type run struct {
 	name string
 	st   map[string]any
 	ev   *py.OMap // st["evidence"], in the order sources answered
+
+	droppedSaid sync.Once
 }
 
 func (r *run) with(f func()) {
@@ -121,7 +124,37 @@ func (r *run) setEvidence(name string, stats map[string]any) {
 func (r *run) patch(ctx context.Context) error {
 	var body map[string]any
 	r.with(func() { body = map[string]any{"status": deepCopy(r.st).(map[string]any)} })
-	return patchStatus(ctx, r.api, r.name, body)
+	got, err := r.api.PatchNamespacedStatus(ctx, Group, Version, Namespace, "reviewruns", r.name, body)
+	if err != nil {
+		return err
+	}
+	if dropped := droppedEvidence(body, got); len(dropped) > 0 {
+		r.droppedSaid.Do(func() {
+			logLine(ctx, "[run] the ReviewRun CRD is older than this service and drops fields of status.evidence: "+
+				strings.Join(dropped, ", ")+"; update nightly-review-crds. Nothing else is affected")
+		})
+	}
+	return nil
+}
+
+// droppedEvidence names the fields of status.evidence that were sent and are not in the object the API
+// server answers with: a structural schema drops what it does not declare, without an error.
+func droppedEvidence(sent, got any) []string {
+	want, have := py.GetPath(sent, "status", "evidence"), py.GetPath(got, "status", "evidence")
+	if have == nil {
+		return nil // no such answer to compare with
+	}
+	var out []string
+	for _, source := range py.DictKeys(want) {
+		stats, kept := py.Get(want, source), py.Get(have, source)
+		for _, k := range py.DictKeys(stats) {
+			if py.Get(stats, k) != nil && !py.Has(kept, k) { // a null in a merge patch deletes the field
+				out = append(out, source+"."+k)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func patchStatus(ctx context.Context, api kube.CustomObjects, name string, body map[string]any) error {

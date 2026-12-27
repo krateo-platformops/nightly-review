@@ -19,6 +19,10 @@ import (
 // suite's _Api: proposals are stored by name; alerts, agents and flexes are fixed lists; cluster lists
 // are served by plural; Configurations by (plural, name).
 type API struct {
+	// DropsEvidenceField is a field of status.evidence.* an older ReviewRun CRD does not declare: the write
+	// succeeds, and the answer lacks it.
+	DropsEvidenceField string
+
 	mu        sync.Mutex
 	Proposals map[string]map[string]any
 	Order     []string
@@ -197,6 +201,17 @@ func (a *API) PatchNamespacedStatus(_ context.Context, group, version, ns, plura
 		for k, v := range body["status"].(map[string]any) {
 			st[k] = v
 		}
+	}
+	if a.DropsEvidenceField != "" && plural == "reviewruns" {
+		answer := py.Plain(body)
+		sources, _ := py.GetPath(answer, "status", "evidence").(map[string]any)
+		for _, stats := range sources {
+			if m, ok := stats.(map[string]any); ok {
+				delete(m, a.DropsEvidenceField)
+			}
+		}
+		out, _ := answer.(map[string]any)
+		return out, nil
 	}
 	return body, nil
 }
