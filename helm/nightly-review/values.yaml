@@ -360,6 +360,9 @@ config:
       restore-check: { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
       break-glass:   { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
       announcements: { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
+      # github-property-definitions: one more chart of that repository (its published chart 0.2.172 names it in
+      # org.opencontainers.image.source and `sources:`; checked 2026-12-27).
+      github-property-definitions: { repo: krateo-blueprints/krateo-selfservice-blueprint, pathPrefix: docs }
       # The egress collector: charts/otel-collector-export in the observability repository, like the other
       # otel-collector-* compositions' charts above.
       otel-collector-export: { repo: krateo-platformops/observability, pathPrefix: docs }
