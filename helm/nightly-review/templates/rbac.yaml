@@ -90,7 +90,7 @@ spec:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-crd-read
+  name: {{ include "nightly-review.clusterName" . }}-crd-read
 rules:
   - apiGroups: ["apiextensions.k8s.io"]
     resources: ["customresourcedefinitions"]
@@ -100,8 +100,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-crd-read
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.fullname" . }}-crd-read }
+  name: {{ include "nightly-review.clusterName" . }}-crd-read
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.clusterName" . }}-crd-read }
 subjects:
   - kind: ServiceAccount
     name: {{ include "nightly-review.fullname" . }}
@@ -126,7 +126,7 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-agents-read
+  name: {{ include "nightly-review.clusterName" . }}-agents-read
 rules:
   - apiGroups: ["kagent.dev"]
     resources: ["agents"]
@@ -135,8 +135,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-agents-read
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.fullname" . }}-agents-read }
+  name: {{ include "nightly-review.clusterName" . }}-agents-read
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.clusterName" . }}-agents-read }
 subjects:
   - kind: ServiceAccount
     name: {{ include "nightly-review.fullname" . }}
@@ -152,7 +152,7 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-failures-read
+  name: {{ include "nightly-review.clusterName" . }}-failures-read
 rules:
   - apiGroups: ["observability.krateo.io"]
     resources: ["incidents"]
@@ -167,8 +167,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-failures-read
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.fullname" . }}-failures-read }
+  name: {{ include "nightly-review.clusterName" . }}-failures-read
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.clusterName" . }}-failures-read }
 subjects:
   - kind: ServiceAccount
     name: {{ include "nightly-review.fullname" . }}
@@ -194,7 +194,7 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-sync-read
+  name: {{ include "nightly-review.clusterName" . }}-sync-read
 rules:
   - apiGroups: {{ toJson $syncGroups }}
     resources: ["*"]
@@ -203,8 +203,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-sync-read
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.fullname" . }}-sync-read }
+  name: {{ include "nightly-review.clusterName" . }}-sync-read
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.clusterName" . }}-sync-read }
 subjects:
   - kind: ServiceAccount
     name: {{ include "nightly-review.fullname" . }}
@@ -234,7 +234,7 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-portal-admin
+  name: {{ include "nightly-review.clusterName" . }}-portal-admin
 rules:
   - apiGroups: ["review.krateo.io"]
     resources: ["proposals", "reviewruns"]
@@ -249,8 +249,8 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: {{ include "nightly-review.fullname" . }}-portal-admin
-roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.fullname" . }}-portal-admin }
+  name: {{ include "nightly-review.clusterName" . }}-portal-admin
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ include "nightly-review.clusterName" . }}-portal-admin }
 subjects:
   {{- range .Values.portalAdminAccess.groups }}
   - apiGroup: rbac.authorization.k8s.io

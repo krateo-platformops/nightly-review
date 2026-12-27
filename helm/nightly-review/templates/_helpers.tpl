@@ -3,6 +3,14 @@
 {{- end -}}
 
 {{/*
+The start of every cluster-scoped object's name. It holds the release namespace, so installations in two namespaces each have
+their own cluster roles, bindings and admission policies. hack/test-two-namespaces.py pins it.
+*/}}
+{{- define "nightly-review.clusterName" -}}
+{{- printf "%s-%s" (include "nightly-review.fullname" .) .Release.Namespace -}}
+{{- end -}}
+
+{{/*
 serviceAccountConfig for the reviewer Agent: spec.declarative.deployment.serviceAccountConfig.annotations
 from .Values.reviewer.serviceAccount.annotations, and NOTHING when that map is empty, null or absent.
 kagent creates and owns the Agent's ServiceAccount (named after the Agent), so the Agent spec is the

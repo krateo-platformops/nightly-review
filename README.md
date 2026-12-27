@@ -62,7 +62,7 @@ A `Proposal` carries **no `ownerReference`** to its run. That wiring looks obvio
 run's expiry garbage-collect the decision. An open proposal is never collected at all: it is an
 undecided question, and deleting those is how a review loop quietly stops mattering.
 
-Portal admins act on proposals through the `<release>-portal-admin` ClusterRole (read both kinds,
+Portal admins act on proposals through the `nightly-review-<namespace>-portal-admin` ClusterRole (read both kinds,
 get/patch a Proposal, get/patch/update `proposals/status`). It is **bound** to the groups in
 `portalAdminAccess.groups` (default `admins`), not aggregated, because Krateo's admins hold
 cluster-admin through their group rather than the built-in `admin` ClusterRole that `aggregate-to-admin`
@@ -80,7 +80,7 @@ TroubleshootingReport. The portal sends a merge-patch with the user's own token:
 ```
 
 - **Admission keeps it honest** (`templates/decision-policy.yaml`, `decisionPolicy.enabled`, on by
-  default). For anyone but this service's ServiceAccount, a ValidatingAdmissionPolicy refuses any
+  default). The policies cover the proposals in the release's own namespace. For anyone but this service's ServiceAccount, a ValidatingAdmissionPolicy refuses any
   other spec change, refuses removing a decision, and refuses changing one, with one exception:
   `PrOpen → Rejected`, because a change request closed unmerged is a rejection. An identical resend is
   allowed and changes nothing. A MutatingAdmissionPolicy stamps `decidedBy` from
@@ -88,6 +88,10 @@ TroubleshootingReport. The portal sends a merge-patch with the user's own token:
   nor can forge them. It is rendered only where `admissionregistration.k8s.io/v1`
   MutatingAdmissionPolicy is served (Kubernetes 1.36+). Elsewhere the validating policy still requires
   `decidedBy` to equal the requesting user, and the client must send both fields.
+- **The definitions stay when their release is deleted** (`helm.sh/resource-policy: keep`), and every
+  proposal and review run with them. They still name the deleted release: Helm installs them again under
+  the same release name and namespace, and under another one only with `--take-ownership`. Krateo's
+  controller takes them over by itself.
 - **The run mirrors it onto status** at the start of every run (phase, decidedBy, decidedAt, reason),
   and the claim onto the `review.krateo.io/publish-claim` label. It writes only what differs, so it is
   idempotent. Status stays the service's record; the decision is the person's input.

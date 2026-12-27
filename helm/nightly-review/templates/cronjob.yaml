@@ -23,6 +23,10 @@ spec:
       # On the deadline the pod gets SIGTERM; main.py records the run as Failed within the grace period.
       activeDeadlineSeconds: {{ .Values.jobDeadlineSeconds }}
       template:
+        metadata:
+          # A stable label, so that a network policy can name these pods (the Job controller's own labels change with every Job).
+          labels:
+            app.kubernetes.io/name: {{ include "nightly-review.fullname" . }}
         spec:
           restartPolicy: Never
           terminationGracePeriodSeconds: 60
