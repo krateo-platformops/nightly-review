@@ -72,7 +72,7 @@ spec:
                   {{- else if .Values.reviewer.create }}
                   value: {{ printf "http://%s.%s.svc:%v/" ($gw.service | default "krateo-agent-gateway") ($gw.namespace | default .Release.Namespace) ($gw.port | default 8080) | quote }}
                 - name: AUTOPILOT_A2A_HOST
-                  value: {{ printf "%s.%s" .Values.reviewer.name .Release.Namespace | quote }}
+                  value: {{ printf "%s.%s" .Values.reviewer.name (include "nightly-review.agentNamespace" .) | quote }}
                   {{- else }}
                   value: {{ required "config.reviewerA2aUrl is required when reviewer.create is false" .Values.config.autopilotA2aUrl | quote }}
                   {{- end }}
@@ -163,10 +163,17 @@ spec:
                   value: {{ .Values.config.kagentQuestions.maxCharsPerSession | quote }}
                 {{- /* The reviewer's own sessions carry last night's corpus as their user turn; read
                        back, they would feed the review its own input. Only the agent this chart creates
-                       is known here — a reviewer brought via reviewerA2aUrl is not excluded. */}}
+                       is known here — a reviewer brought via reviewerA2aUrl is not excluded. With the
+                       assistants in another namespace the reviewer's former name stays excluded too: its
+                       sessions from before the move are still in the database. */}}
                 {{- if .Values.reviewer.create }}
                 - name: KAGENT_QUESTIONS_EXCLUDE_AGENTS
-                  value: {{ printf "%s/%s" .Release.Namespace .Values.reviewer.name | quote }}
+                  {{- $agentNs := include "nightly-review.agentNamespace" . }}
+                  {{- $self := list (printf "%s/%s" $agentNs .Values.reviewer.name) }}
+                  {{- if ne $agentNs .Release.Namespace }}
+                  {{- $self = append $self (printf "%s/%s" .Release.Namespace .Values.reviewer.name) }}
+                  {{- end }}
+                  value: {{ join "," $self | quote }}
                 {{- end }}
                 {{- /* The analyse stage: one model call per agent over its conversations in full. Every
                        budget is a value, and every cut is recorded on the run. */}}

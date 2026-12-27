@@ -360,7 +360,7 @@
                 "minLength": 1
               },
               "default": [],
-              "description": "ConfigMap names, in this release's namespace, that Agents' promptTemplate dataSources may be read from. Empty grants get (never list) on ConfigMaps in this namespace only; naming them narrows the grant to exactly those resourceNames. Secrets are never granted: a systemMessageFrom Secret is recorded as not read."
+              "description": "ConfigMap names, in the assistants' namespace (agentNamespace, or this release's when it is empty), that Agents' promptTemplate dataSources may be read from. Empty grants get (never list) on ConfigMaps in that namespace only; naming them narrows the grant to exactly those resourceNames. Secrets are never granted: a systemMessageFrom Secret is recorded as not read."
             }
           },
           "default": {
@@ -495,6 +495,12 @@
     "resources": {
       "type": "object"
     },
+    "agentNamespace": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",
+      "description": "The namespace the assistants run in; empty means this release's namespace (the chart's default). The reviewer Agent is created there and the prompts' ConfigMaps are read there; everything else stays in the release's namespace. The namespace must exist, with the ModelConfig in it. config.kagentDbHost does not follow this value."
+    },
     "reviewer": {
       "type": "object",
       "additionalProperties": false,
@@ -527,7 +533,7 @@
         "gateway": {
           "type": "object",
           "additionalProperties": false,
-          "description": "The agent gateway through which the CronJob reaches the reviewer this chart creates: http://<service>.<namespace>.svc:<port>/ with x-kagent-host <reviewer.name>.<release namespace>. Ignored when config.reviewerA2aUrl is set.",
+          "description": "The agent gateway through which the CronJob reaches the reviewer this chart creates: http://<service>.<namespace>.svc:<port>/ with x-kagent-host <reviewer.name>.<agentNamespace, or the release namespace>. Ignored when config.reviewerA2aUrl is set.",
           "properties": {
             "service": {
               "type": "string",

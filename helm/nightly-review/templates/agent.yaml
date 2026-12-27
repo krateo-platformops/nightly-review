@@ -16,7 +16,7 @@ apiVersion: kagent.dev/v1alpha2
 kind: Agent
 metadata:
   name: {{ .Values.reviewer.name }}
-  namespace: {{ .Release.Namespace }}
+  namespace: {{ include "nightly-review.agentNamespace" . }}
   labels:
     app.kubernetes.io/name: {{ include "nightly-review.fullname" . }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}

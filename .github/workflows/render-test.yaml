@@ -64,6 +64,7 @@ jobs:
           python3 -m pip install --quiet pyyaml
           python3 hack/test-reviewer-path.py helm/nightly-review
           python3 hack/test-two-namespaces.py helm/nightly-review helm/nightly-review-crds
+          python3 hack/test-agent-namespace.py helm/nightly-review
 
   kagent-db-login:
     # secrets.kagentDb and the TLS values: both keys optional, the CA mounted only when named

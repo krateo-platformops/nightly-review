@@ -11,6 +11,23 @@ their own cluster roles, bindings and admission policies. hack/test-two-namespac
 {{- end -}}
 
 {{/*
+The namespace of the assistants: the reviewer Agent, its ModelConfig and the prompts' ConfigMaps. The release's own when agentNamespace is empty.
+*/}}
+{{- define "nightly-review.agentNamespace" -}}
+{{- .Values.agentNamespace | default .Release.Namespace -}}
+{{- end -}}
+
+{{/* The rule that reads the prompts' ConfigMaps. templates/rbac.yaml says why, and puts it into the Role of the assistants' namespace. */}}
+{{- define "nightly-review.promptRule" -}}
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get"]
+  {{- with .Values.config.agentAnalysis.promptConfigMaps }}
+  resourceNames: {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end -}}
+
+{{/*
 serviceAccountConfig for the reviewer Agent: spec.declarative.deployment.serviceAccountConfig.annotations
 from .Values.reviewer.serviceAccount.annotations, and NOTHING when that map is empty, null or absent.
 kagent creates and owns the Agent's ServiceAccount (named after the Agent), so the Agent spec is the

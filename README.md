@@ -315,7 +315,7 @@ where they would evict the ClickHouse and Kubernetes evidence that produced ever
   for the portal; the one place a run keeps quoted content: at most three redacted 300-character
   excerpts per pattern), `status.usage` (every model call with the tokens it reported, and a total that
   says how many calls it covers), and an `analyse` entry in `status.steps`.
-- **RBAC:** `get` on ConfigMaps in the release namespace (never `list`, never Secrets; narrowed to
+- **RBAC:** `get` on ConfigMaps in the assistants' namespace (`agentNamespace`, or the release's; never `list`, never Secrets; narrowed to
   `config.agentAnalysis.promptConfigMaps` when set), and `get` on Agents beside the cluster-wide `list`
   granted since 0.1.19.
 
@@ -328,7 +328,7 @@ request converter uses `message.parts` only), so until this release the main rev
 
 See `helm/nightly-review/values.yaml`, and `values.schema.json`, whose defaults are what the installer
 applies. The values that matter: `clickhouseQueries` (the reviewable surface; adapt them to your
-schema), `secrets.clickhouse` (the review's own read-only login; by default krateo-observability's `nightly_reader` Secret, `clickhouse-nightly-reader-credentials`, SELECT on `otel_logs` only), `secrets.kagentDb` (the narrow Postgres role; while its Secret is missing or not filled, the run is PartiallyCompleted and says so), `config.kagentDbSslMode` and `secrets.kagentDbCa` (TLS to that database), `reviewer.modelConfig`,
+schema), `secrets.clickhouse` (the review's own read-only login; by default krateo-observability's `nightly_reader` Secret, `clickhouse-nightly-reader-credentials`, SELECT on `otel_logs` only), `secrets.kagentDb` (the narrow Postgres role; while its Secret is missing or not filled, the run is PartiallyCompleted and says so), `config.kagentDbSslMode` and `secrets.kagentDbCa` (TLS to that database), `agentNamespace` (the assistants can run in a namespace of their own: the reviewer Agent, its ModelConfig and the prompts' ConfigMaps; set `config.kagentDbHost` with it), `reviewer.modelConfig`,
 `reviewer.serviceAccount.annotations` (stamped by kagent on the reviewer Agent's own ServiceAccount, e.g.
 GKE Workload Identity; not this chart's CronJob ServiceAccount; empty renders nothing),
 `config.targetCheckApiUrl` (empty disables the existence check), `config.targetCheck.tokenSecret`
